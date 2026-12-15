@@ -1,0 +1,3 @@
+set(KITCHEN_LEVEL_SOURCES
+    "${CMAKE_CURRENT_LIST_DIR}/LevelCatalog.cpp"
+)

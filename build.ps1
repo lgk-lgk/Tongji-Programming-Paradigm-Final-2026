@@ -3,6 +3,9 @@ param(
     [ValidateSet('Debug', 'Release')]
     [string] $Configuration = 'Debug',
 
+    [ValidateSet('CocosEnvironmentTest', 'KitchenRush')]
+    [string] $Target = 'CocosEnvironmentTest',
+
     [string] $EngineRoot = (Join-Path $PSScriptRoot '..\Engines\cocos2d-x-3.17.2'),
     [string] $BuildRoot = (Join-Path $PSScriptRoot 'build\msvc'),
     [string] $VSInstallPath,
@@ -64,7 +67,6 @@ if ([version] $Matches[1] -lt [version] '4.2.0') {
 
 $sourceDir = $PSScriptRoot
 $buildDir = Join-Path $BuildRoot 'Environment'
-$target = 'CocosEnvironmentTest'
 if ($OfficialTests) {
     $sourceDir = (Resolve-Path -LiteralPath (Split-Path -Parent $officialSource)).Path
     $buildDir = Join-Path $BuildRoot 'Official'
