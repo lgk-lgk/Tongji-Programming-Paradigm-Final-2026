@@ -5,6 +5,20 @@
 #include <string_view>
 
 namespace kitchen::test {
+
+void maps();
+void heating();
+void cleanup();
+void recipesAndPlating();
+void deliveryFailures();
+void orderQueue();
+void deadlines();
+void pauseTimers();
+void finishAndRestart();
+void timeSlices();
+void firstLevelRoute();
+void secondLevelRoute();
+
 namespace {
 
 void salad() {
@@ -61,6 +75,22 @@ void interaction() {
     CHECK(game->movePlayer(Direction::Up).code == ResultCode::Ok);
     CHECK(same(game->getSnapshot().player.pos, {4, 3}));
     CHECK(game->movePlayer(static_cast<Direction>(99)).code == ResultCode::InvalidDirection);
+
+    const auto up = game->movePlayer(Direction::Up);
+    CHECK(up.code == ResultCode::Ok && up.events.size() == 1 && up.events[0].type == EventType::PlayerMoved);
+    CHECK(game->movePlayer(Direction::Up).code == ResultCode::Ok);
+    const auto fixture = game->movePlayer(Direction::Right);
+    CHECK(fixture.code == ResultCode::Blocked && fixture.changed && fixture.events.empty());
+    auto player = game->getSnapshot().player;
+    CHECK(same(player.pos, {4, 1}) && player.facing == Direction::Right);
+    CHECK(player.facingStationId == station(game->getSnapshot(), StationKind::PlateSupply).id);
+    const auto wall = game->movePlayer(Direction::Up);
+    CHECK(wall.code == ResultCode::Blocked && wall.changed && wall.events.empty());
+    player = game->getSnapshot().player;
+    CHECK(same(player.pos, {4, 1}) && player.facing == Direction::Up && player.facingStationId == kNoStation);
+    expectRejected(game->movePlayer(Direction::Up), ResultCode::Blocked);
+    expectRejected(game->interact(), ResultCode::NoStation);
+
 
     use(*game, StationKind::LettuceSupply);
     const auto fullHand = interactAt(*game, StationKind::TomatoSupply);
@@ -119,6 +149,10 @@ int main(int argc, char** argv) {
     using namespace kitchen::test;
     const std::pair<std::string_view, void (*)()> tests[]{
         {"salad", salad}, {"cutting", cutting}, {"interaction", interaction}, {"lifecycle", lifecycle},
+        {"maps", maps}, {"heating", heating}, {"cleanup", cleanup}, {"recipes", recipesAndPlating},
+        {"delivery", deliveryFailures}, {"orders", orderQueue}, {"deadlines", deadlines},
+        {"pause", pauseTimers}, {"finish", finishAndRestart}, {"slices", timeSlices},
+        {"level1", firstLevelRoute}, {"level2", secondLevelRoute},
     };
 
     if (argc != 2) {

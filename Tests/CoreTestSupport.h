@@ -30,6 +30,24 @@ inline LevelConfig levelOne() {
             false};
 }
 
+inline LevelConfig levelTwo() {
+    return {"level2", "深夜食堂",
+            {"#########", "#D.S...X#", "#.......#", "#L.K.H.A#",
+             "#.......#", "#T.C.W..#", "#########"},
+            {4, 2}, Direction::Down, 210000, 420,
+            {{0, RecipeId::R3, 85000}, {0, RecipeId::R1, 75000},
+             {30000, RecipeId::R2, 75000}, {60000, RecipeId::R3, 80000},
+             {90000, RecipeId::R1, 70000}, {120000, RecipeId::R2, 75000},
+             {150000, RecipeId::R3, 65000}},
+            false};
+}
+
+inline LevelConfig withoutOrders() {
+    auto level = levelOne();
+    level.schedule.clear();
+    return level;
+}
+
 inline LevelConfig oneSalad() {
     auto level = levelOne();
     level.schedule = {{0, RecipeId::R1, 85000}};
@@ -38,6 +56,21 @@ inline LevelConfig oneSalad() {
 
 inline bool same(GridPos a, GridPos b) {
     return a.x == b.x && a.y == b.y;
+}
+
+inline bool same(Ingredient a, Ingredient b) {
+    return a.kind == b.kind && a.state == b.state;
+}
+
+inline bool sameItem(const Item& a, const Item& b) {
+    return a.kind == b.kind && same(a.ingredient, b.ingredient) &&
+           std::equal(a.plateContents.begin(), a.plateContents.end(),
+                      b.plateContents.begin(), b.plateContents.end(),
+                      [](Ingredient left, Ingredient right) { return same(left, right); });
+}
+
+inline void expectRejected(const CommandResult& result, ResultCode code) {
+    CHECK(result.code == code && !result.changed && result.events.empty());
 }
 
 inline StationView station(const GameSnapshot& snapshot, StationKind kind) {
@@ -145,6 +178,37 @@ inline void makeSalad(IGameSession& game, Millis msPerStep = 0) {
     chop(game, StationKind::TomatoSupply, msPerStep);
     use(game, StationKind::Plating, msPerStep);
     use(game, StationKind::Plating);
+}
+
+inline void heatChicken(IGameSession& game, Millis msPerStep = 0, Millis heatingMs = kCookMs) {
+    chop(game, StationKind::ChickenSupply, msPerStep);
+    use(game, StationKind::Heating, msPerStep);
+    CHECK(game.update(heatingMs).code == ResultCode::Ok);
+    use(game, StationKind::Heating);
+}
+
+inline void makeChickenPlate(IGameSession& game, bool withLettuce, Millis msPerStep = 0) {
+    placeEmptyPlate(game, msPerStep);
+    if (withLettuce) {
+        chop(game, StationKind::LettuceSupply, msPerStep);
+        use(game, StationKind::Plating, msPerStep);
+    }
+    heatChicken(game, msPerStep);
+    use(game, StationKind::Plating, msPerStep);
+    use(game, StationKind::Plating);
+}
+
+inline GameEvent serve(IGameSession& game, RecipeId recipe, int points, Millis msPerStep = 0) {
+    const auto result = interactAt(game, StationKind::Serving, msPerStep);
+    CHECK(result.code == ResultCode::Ok && result.changed && result.events.size() == 1);
+    const auto& event = result.events[0];
+    CHECK(event.type == EventType::OrderServed && event.recipe == recipe);
+    CHECK(event.scoreDelta == points && event.comboCount == 0 && event.comboBonus == 0);
+    const auto snapshot = game.getSnapshot();
+    CHECK(event.atMs == snapshot.elapsedMs);
+    CHECK(event.stationId == station(snapshot, StationKind::Serving).id && event.orderId != kNoOrder);
+    CHECK(snapshot.player.held.kind == ItemKind::None);
+    return event;
 }
 
 } // namespace kitchen::test

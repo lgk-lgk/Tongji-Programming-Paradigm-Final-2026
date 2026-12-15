@@ -39,16 +39,14 @@ private:
     const Item supply_;
 };
 
-class CuttingStation final : public Workstation {
+class ProcessingStation : public Workstation {
 public:
-    using Workstation::Workstation;
-
-    ResultCode interact(Player& player, InteractionContext& context) override {
+    ResultCode interact(Player& player, InteractionContext& context) final {
         if (player.emptyHand()) {
             if (item_.kind == ItemKind::None) {
                 return ResultCode::StationEmpty;
             }
-            if (process_ == ProcessState::Cutting) {
+            if (process_ == working_) {
                 return ResultCode::Processing;
             }
             process_ = ProcessState::Idle;
@@ -58,26 +56,26 @@ public:
         if (item_.kind != ItemKind::None) {
             return ResultCode::StationOccupied;
         }
-        if (player.held().kind != ItemKind::Ingredient) {
+        if (player.held().kind != ItemKind::Ingredient || !acceptsKind(player.held().ingredient.kind)) {
             return ResultCode::InvalidItem;
         }
-        if (player.held().ingredient.state != IngredientState::Raw) {
+        if (player.held().ingredient.state != input_) {
             return ResultCode::InvalidIngredientState;
         }
         takeItem(player, context);
         startedAt_ = context.now;
-        process_ = ProcessState::Cutting;
+        process_ = working_;
         emit(EventType::ProcessingStarted, context.now, context.events);
         return ResultCode::Ok;
     }
 
     Millis nextBoundary() const override {
-        return process_ == ProcessState::Cutting ? boundaryAfter(startedAt_, kCutMs) : kNoBoundary;
+        return process_ == working_ ? completedAt() : kNoBoundary;
     }
 
     void advanceTo(Millis now, std::vector<GameEvent>& events) override {
-        if (process_ == ProcessState::Cutting && now == nextBoundary()) {
-            item_.ingredient.state = IngredientState::Chopped;
+        if (process_ == working_ && now == completedAt()) {
+            item_.ingredient.state = output_;
             process_ = ProcessState::Ready;
             emit(EventType::ProcessingCompleted, now, events);
         }
@@ -87,15 +85,72 @@ public:
         auto view = Workstation::snapshot(now);
         view.process = process_;
         if (process_ != ProcessState::Idle) {
-            view.processTotalMs = kCutMs;
-            view.processElapsedMs = std::min(kCutMs, now - startedAt_);
+            view.processTotalMs = duration_;
+            view.processElapsedMs = std::min(duration_, now - startedAt_);
+        }
+        return view;
+    }
+
+protected:
+    ProcessingStation(StationPlacement placement, ProcessState working, Millis duration,
+                      IngredientState input, IngredientState output)
+        : Workstation(placement), working_(working), duration_(duration), input_(input), output_(output) {}
+
+    Millis completedAt() const { return boundaryAfter(startedAt_, duration_); }
+
+    ProcessState process_ = ProcessState::Idle;
+
+private:
+    virtual bool acceptsKind(IngredientKind kind) const = 0;
+
+    const ProcessState working_;
+    const Millis duration_;
+    const IngredientState input_;
+    const IngredientState output_;
+    Millis startedAt_ = 0;
+};
+
+class CuttingStation final : public ProcessingStation {
+public:
+    explicit CuttingStation(StationPlacement placement)
+        : ProcessingStation(placement, ProcessState::Cutting, kCutMs,
+                            IngredientState::Raw, IngredientState::Chopped) {}
+
+private:
+    bool acceptsKind(IngredientKind) const override { return true; }
+};
+
+class HeatingStation final : public ProcessingStation {
+public:
+    explicit HeatingStation(StationPlacement placement)
+        : ProcessingStation(placement, ProcessState::Heating, kCookMs,
+                            IngredientState::Chopped, IngredientState::Cooked) {}
+
+    Millis nextBoundary() const override {
+        return process_ == ProcessState::Ready ? burnAt() : ProcessingStation::nextBoundary();
+    }
+
+    void advanceTo(Millis now, std::vector<GameEvent>& events) override {
+        if (process_ == ProcessState::Ready && now == burnAt()) {
+            process_ = ProcessState::Burnt;
+            item_.ingredient.state = IngredientState::Burnt;
+            emit(EventType::FoodBurnt, now, events);
+            return;
+        }
+        ProcessingStation::advanceTo(now, events);
+    }
+
+    StationView snapshot(Millis now) const override {
+        auto view = ProcessingStation::snapshot(now);
+        if (process_ == ProcessState::Ready) {
+            view.burnRemainingMs = kBurnAfterCookMs - (now - completedAt());
         }
         return view;
     }
 
 private:
-    ProcessState process_ = ProcessState::Idle;
-    Millis startedAt_ = 0;
+    bool acceptsKind(IngredientKind kind) const override { return kind == IngredientKind::Chicken; }
+    Millis burnAt() const { return boundaryAfter(completedAt(), kBurnAfterCookMs); }
 };
 
 class PlatingStation final : public Workstation {
@@ -164,11 +219,30 @@ public:
     }
 };
 
-// M1 keeps the reserved station IDs visible while these interactions are in development.
-class M2Station final : public Workstation {
+class CounterStation final : public Workstation {
 public:
     using Workstation::Workstation;
-    ResultCode interact(Player&, InteractionContext&) override { return ResultCode::InvalidItem; }
+
+    ResultCode interact(Player& player, InteractionContext& context) override {
+        if (player.emptyHand()) {
+            return item_.kind == ItemKind::None ? ResultCode::StationEmpty : giveItem(player, context);
+        }
+        return item_.kind == ItemKind::None ? takeItem(player, context) : ResultCode::StationOccupied;
+    }
+};
+
+class TrashStation final : public Workstation {
+public:
+    using Workstation::Workstation;
+
+    ResultCode interact(Player& player, InteractionContext& context) override {
+        if (player.emptyHand()) {
+            return ResultCode::EmptyHand;
+        }
+        player.release();
+        emit(EventType::ItemDiscarded, context.now, context.events);
+        return ResultCode::Ok;
+    }
 };
 
 } // namespace
@@ -221,9 +295,11 @@ std::unique_ptr<Workstation> makeWorkstation(StationPlacement placement) {
     case StationKind::Serving:
         return std::make_unique<ServingStation>(placement);
     case StationKind::Heating:
+        return std::make_unique<HeatingStation>(placement);
     case StationKind::Counter:
+        return std::make_unique<CounterStation>(placement);
     case StationKind::Trash:
-        return std::make_unique<M2Station>(placement);
+        return std::make_unique<TrashStation>(placement);
     }
     throw std::logic_error("Unknown station kind in validated map");
 }

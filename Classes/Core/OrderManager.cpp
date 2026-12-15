@@ -43,13 +43,14 @@ Millis OrderManager::nextBoundary(const std::vector<ScheduledOrder>& schedule) c
 }
 
 int OrderManager::expireAt(Millis now, std::vector<GameEvent>& events) {
-    const auto firstExpired = std::remove_if(active_.begin(), active_.end(), [&](const OrderView& order) {
-        if (order.deadlineMs > now) {
-            return false;
+    // Active orders keep generation order, so simultaneous expirations emit in ID order.
+    const auto isDue = [now](const OrderView& order) { return order.deadlineMs <= now; };
+    for (const auto& order : active_) {
+        if (isDue(order)) {
+            events.push_back(orderEvent(EventType::OrderExpired, now, order.recipe, order.id));
         }
-        events.push_back(orderEvent(EventType::OrderExpired, now, order.recipe, order.id));
-        return true;
-    });
+    }
+    const auto firstExpired = std::remove_if(active_.begin(), active_.end(), isDue);
     const auto expired = static_cast<int>(active_.end() - firstExpired);
     active_.erase(firstExpired, active_.end());
     return expired;

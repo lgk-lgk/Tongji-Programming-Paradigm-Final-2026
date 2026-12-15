@@ -18,3 +18,12 @@ M0 验证通过：Win32 Cocos2d-x Debug 目标实际编译链接，独立共享�
 | 以编译和真实测试验收 | `Tests/CoreTestSupport.h` 用公开接口模拟玩家行动，`Tests/CoreTests.cpp` 验证沙拉出餐、精确切配时刻、交互和会话生命周期 |
 
 Windows Win32 Debug 独立测试构建通过，CTest 5/5。M1 测试通过公开接口从取料执行到沙拉交付记分。加热、台面和垃圾桶属于下一阶段。
+
+## M2 完整基础规则
+
+| 对话要求 | AI 辅助的模块 |
+| --- | --- |
+| 按接口补齐加工、工位、计分及订单时序 | `Classes/Core/Workstation.cpp` 实现熟与焦、暂存及丢弃，`Classes/Core/OrderManager.cpp` 明确同刻超时的 ID 发出顺序 |
+| 自动化覆盖临界时刻、重开与两关达标 | `Tests/StationTests.cpp`、`Tests/SessionTests.cpp`、`Tests/CoreTestSupport.h` 和 `Tests/CMakeLists.txt` 实现并执行真实会话测试，`Docs/CORE_DESIGN.md` 记录覆盖范围和复现命令 |
+
+原始对话保存在本次《今晚不打烊》开发对话。本机 `logs/AI_DIALOGUE_A_2026-12-15.md` 摘录关键用户指令和经核验的执行结果。课程披露请与本索引及阶段提交一并保留。

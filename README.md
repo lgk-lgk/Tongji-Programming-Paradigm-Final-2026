@@ -11,6 +11,7 @@
 | [GameContract.h](Classes/Shared/GameContract.h) | 唯一公共 C++ 头文件 |
 | [COLLABORATION.md](Docs/COLLABORATION.md) | 启动包 README 中的协作及课程说明 |
 | [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) | 已验证的 Windows 工具链与复现步骤 |
+| [CORE_DESIGN.md](Docs/CORE_DESIGN.md) | 核心模块、验收结果和两关达标路线 |
 
 ### 环境验证
 
