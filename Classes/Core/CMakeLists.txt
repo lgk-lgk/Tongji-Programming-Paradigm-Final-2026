@@ -1,0 +1,11 @@
+include("${CMAKE_CURRENT_LIST_DIR}/core_sources.cmake")
+
+if(KITCHEN_CORE_SOURCES)
+    add_library(KitchenRushCore STATIC ${KITCHEN_CORE_SOURCES})
+    target_include_directories(KitchenRushCore PUBLIC "${CMAKE_CURRENT_LIST_DIR}/..")
+    target_compile_features(KitchenRushCore PUBLIC cxx_std_17)
+    set_target_properties(KitchenRushCore PROPERTIES CXX_EXTENSIONS NO)
+    if(MSVC)
+        target_compile_options(KitchenRushCore PRIVATE /utf-8 /W4)
+    endif()
+endif()
