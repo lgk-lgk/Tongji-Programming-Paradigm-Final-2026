@@ -18,6 +18,8 @@ void finishAndRestart();
 void timeSlices();
 void firstLevelRoute();
 void secondLevelRoute();
+void comboWindow();
+void comboInterruptions();
 
 namespace {
 
@@ -153,6 +155,7 @@ int main(int argc, char** argv) {
         {"delivery", deliveryFailures}, {"orders", orderQueue}, {"deadlines", deadlines},
         {"pause", pauseTimers}, {"finish", finishAndRestart}, {"slices", timeSlices},
         {"level1", firstLevelRoute}, {"level2", secondLevelRoute},
+        {"combo-window", comboWindow}, {"combo-interruptions", comboInterruptions},
     };
 
     if (argc != 2) {

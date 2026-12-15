@@ -64,6 +64,9 @@ public:
         InteractionContext context{elapsed_, orders_, stats_, result.events};
         result.code = stations_[id - 1]->interact(player_, context);
         result.changed = result.code == ResultCode::Ok;
+        if (stats_.comboEnabled && map_.stations()[id - 1].kind == StationKind::Serving) {
+            applyCombo(result);
+        }
         return result;
     }
 
@@ -79,7 +82,7 @@ public:
         result.changed = true;
         const Millis end = elapsed_ + std::min(deltaMs, level_->durationMs - elapsed_);
         while (elapsed_ < end) {
-            Millis next = std::min(end, orders_.nextBoundary(level_->schedule));
+            Millis next = std::min({end, orders_.nextBoundary(level_->schedule), comboDeadline()});
             for (const auto& station : stations_) {
                 next = std::min(next, station->nextBoundary());
             }
@@ -90,9 +93,17 @@ public:
                 break;
             }
 
-            incrementStat(stats_.expiredCount, orders_.expireAt(elapsed_, result.events));
+            const auto firstExpiry = result.events.end() - result.events.begin();
+            const int expired = orders_.expireAt(elapsed_, result.events);
+            incrementStat(stats_.expiredCount, expired);
+            if (expired > 0 && resetCombo()) {
+                result.events.insert(result.events.begin() + firstExpiry + 1, comboEvent());
+            }
             for (auto& station : stations_) {
                 station->advanceTo(elapsed_, result.events);
+            }
+            if (elapsed_ == comboDeadline() && resetCombo()) {
+                result.events.push_back(comboEvent());
             }
             orders_.spawnAt(level_->schedule, elapsed_, result.events);
         }
@@ -142,11 +153,58 @@ public:
         }
         snapshot.orders = orders_.snapshot(elapsed_);
         snapshot.stats = stats_;
+        if (stats_.comboCount > 0) {
+            snapshot.stats.comboRemainingMs = std::max<Millis>(0, kComboWindowMs - (elapsed_ - comboServedAt_));
+        }
         snapshot.stats.targetReached = stats_.score >= stats_.targetScore;
         return snapshot;
     }
 
 private:
+    Millis comboDeadline() const {
+        return stats_.comboCount == 0 ? kNoBoundary : boundaryAfter(comboServedAt_, kComboWindowMs + 1);
+    }
+
+    bool resetCombo() {
+        if (stats_.comboCount == 0) {
+            return false;
+        }
+        stats_.comboCount = 0;
+        stats_.lastComboBonus = 0;
+        comboServedAt_ = 0;
+        return true;
+    }
+
+    GameEvent comboEvent() const {
+        auto event = eventAt(EventType::ComboChanged, elapsed_);
+        event.comboCount = stats_.comboCount;
+        event.comboBonus = stats_.lastComboBonus;
+        return event;
+    }
+
+    void applyCombo(CommandResult& result) {
+        if (result.code != ResultCode::Ok) {
+            if (resetCombo()) {
+                result.changed = true;
+                result.events.push_back(comboEvent());
+            }
+            return;
+        }
+
+        incrementStat(stats_.comboCount);
+        constexpr int bonusByStreak[] = {0, 0, 20, 40};
+        const int bonus = bonusByStreak[std::min(stats_.comboCount, 3)];
+        stats_.lastComboBonus = bonus;
+        comboServedAt_ = elapsed_;
+        incrementStat(stats_.score, bonus);
+
+        auto& served = result.events.front();
+        served.scoreDelta += bonus;
+        served.comboCount = stats_.comboCount;
+        served.comboBonus = bonus;
+        result.events.push_back(comboEvent());
+    }
+
     CommandResult begin(LevelConfig level, GridMap map, EventType event) {
         std::vector<std::unique_ptr<Workstation>> stations;
         stations.reserve(map.stations().size());
@@ -164,6 +222,8 @@ private:
         player_ = Player(level_->spawn, level_->spawnFacing);
         stats_ = {};
         stats_.targetScore = level_->targetScore;
+        stats_.comboEnabled = level_->comboEnabled;
+        comboServedAt_ = 0;
         elapsed_ = 0;
         phase_ = GamePhase::Running;
         return result;
@@ -183,6 +243,7 @@ private:
     Player player_;
     OrderManager orders_;
     GameStats stats_;
+    Millis comboServedAt_ = 0;
     Millis elapsed_ = 0;
     GamePhase phase_ = GamePhase::NotStarted;
 };

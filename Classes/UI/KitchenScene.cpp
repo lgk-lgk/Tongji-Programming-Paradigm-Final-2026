@@ -300,11 +300,21 @@ private:
         }
         selectionError_ = label(screen_, "", 18, {292, 129}, coral);
         button(screen_, "返回主菜单", {175, 129}, 206, [this] { navigate([this] { showMenu(); }); });
+        if (!preview_) {
+            button(screen_, comboEnabled_ ? "连击奖励 开" : "连击奖励 关", {1100, 129}, 236, [this] {
+                navigate([this] {
+                    comboEnabled_ = !comboEnabled_;
+                    showLevels();
+                });
+            });
+        }
     }
 
     void begin(std::size_t index) {
         auto session = factory_();
-        const auto result = session->startLevel(levels_[index]);
+        auto level = levels_[index];
+        level.comboEnabled = comboEnabled_;
+        const auto result = session->startLevel(level);
         if (result.code != ResultCode::Ok) {
             change(selectionError_, resultText(result.code));
             if (!result.diagnostic.empty()) log("Kitchen Rush: %s", result.diagnostic.c_str());
@@ -380,8 +390,13 @@ private:
         change(score_, std::to_string(state_.stats.score) + " / " + std::to_string(state_.stats.targetScore));
         change(held_, itemText(state_.player.held));
         change(feedbackLabel_, feedback_.empty() ? "" : feedback_.front());
-        change(combo_, state_.stats.comboEnabled ?
-               "连击 " + std::to_string(state_.stats.comboCount) + "  +" + std::to_string(state_.stats.lastComboBonus) : "");
+        const auto& stats = state_.stats;
+        if (stats.comboEnabled && stats.comboCount > 0) {
+            change(combo_, "连击 " + std::to_string(stats.comboCount) + "  +" +
+                   std::to_string(stats.lastComboBonus) + "  余时 " + clockText(stats.comboRemainingMs));
+        } else {
+            change(combo_, stats.comboEnabled ? "连击奖励已开启" : "");
+        }
 
         for (std::size_t i = 0; i < orders_.size(); ++i) {
             auto& card = orders_[i];
@@ -549,6 +564,7 @@ private:
     GameSnapshot state_;
     InputController input_;
     bool preview_ = false;
+    bool comboEnabled_ = false;
     double fractionalMs_ = 0;
     float tile_ = 0;
     float messageSeconds_ = 0;

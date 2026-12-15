@@ -106,6 +106,7 @@ std::string eventText(const GameEvent& event, const GameSnapshot& snapshot) {
     case EventType::OrderServed: return name + "已出餐  +" + std::to_string(event.scoreDelta);
     case EventType::OrderExpired: return name + "订单超时";
     case EventType::OrderSkipped: return "订单已满，跳过" + name;
+    case EventType::ComboChanged: return event.comboCount == 0 ? "连击已清零" : "";
     default: return {};
     }
 }

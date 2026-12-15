@@ -319,9 +319,27 @@ private:
             CHECK(game.shows("营业达标") && game.shows("得分 420  /  目标 420"));
             std::cout << "level2 finished score=420\n";
             return "10-level-two-results.png";
-        default:
+        case 10: {
             game.click("选择关卡");
             CHECK(game.shows("选择厨房"));
+            game.click("连击奖励 关");
+            CHECK(game.shows("连击奖励 开"));
+            CHECK(game.startLevel(levels_.at(0)).code == ResultCode::Ok);
+            CHECK(game.getSnapshot().stats.comboEnabled && game.shows("连击奖励已开启"));
+            makeSalad(game, kMoveRepeatMs);
+            const auto first = interactAt(game, StationKind::Serving, kMoveRepeatMs);
+            CHECK(first.code == ResultCode::Ok && first.events.size() == 2);
+            CHECK(first.events[0].scoreDelta == 100 && first.events[0].comboCount == 1);
+            makeChickenPlate(game, false, kMoveRepeatMs);
+            const auto second = interactAt(game, StationKind::Serving, kMoveRepeatMs);
+            CHECK(second.code == ResultCode::Ok && second.events.size() == 2);
+            CHECK(second.events[0].scoreDelta == 160 && second.events[0].comboCount == 2);
+            CHECK(game.shows("260 / 240") && game.shows("连击 2  +20  余时 0:30"));
+            std::cout << "optional combo enabled: R1 100 + R2 160 = 260\n";
+            return "11-optional-combo.png";
+        }
+        default:
+            CHECK(game.pause().code == ResultCode::Ok);
             game.click("返回主菜单");
             CHECK(game.shows("今晚不打烊") && observation_->live == nullptr);
             return {};
