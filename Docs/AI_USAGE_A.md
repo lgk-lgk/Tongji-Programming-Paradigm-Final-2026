@@ -27,3 +27,15 @@ Windows Win32 Debug 独立测试构建通过，CTest 5/5。M1 测试通过公开
 | 自动化覆盖临界时刻、重开与两关达标 | `Tests/StationTests.cpp`、`Tests/SessionTests.cpp`、`Tests/CoreTestSupport.h` 和 `Tests/CMakeLists.txt` 实现并执行真实会话测试，`Docs/CORE_DESIGN.md` 记录覆盖范围和复现命令 |
 
 原始对话保存在本次《今晚不打烊》开发对话。本机 `logs/AI_DIALOGUE_A_2026-12-15.md` 摘录关键用户指令和经核验的执行结果。课程披露请与本索引及阶段提交一并保留。
+
+## M3–M4 集成与交付
+
+| 对话要求 | AI 辅助的模块和核对方式 |
+| --- | --- |
+| 导入甘翔的分支并保持历史 | `feature/ui` 由通过校验的原始 bundle 导入。`06f3b6f` 保留双方父提交。公开合同逐字节校验 |
+| 从正式界面接入真实规则 | `Classes/UI/KitchenMain.cpp`、UI 和 Levels 清单、根 CMake、`build.ps1`、`run.ps1`。编译与启动走真实工厂 |
+| 实际窗口验收与使用体验 | `Tests/GuiAcceptance.cpp` 经 Cocos 事件、场景更新和可见文本核验。`KitchenScene.cpp` 接入中文字体，并修复清理与超时提示的优先级 |
+| 基础版通过后增加可选连击 | `GameSession.cpp`、`KitchenScene.cpp`、`KitchenText.cpp`、`Tests/ComboTests.cpp` 和 GUI 用例。选关默认关闭 |
+| 汇总交付与答辩 | `package-release.ps1`、`README.md`、`Docs/FINAL_ARCHITECTURE.md`、`Docs/ACCEPTANCE_REPORT.md`、`Docs/DEFENSE_GUIDE.md` 与素材许可记录 |
+
+正式版的纯逻辑、图形回归及人工复核范围记录在验收报告。课程总包 `AI-Records/A/A-Development-Dialogue.md` 附成员 A 的开发指令与 AI 回复原文，并保留早期阶段文件。`AI-Records/B/` 附甘翔随交付包提供的对话正文。原始 A 会话保留在项目对话中。
