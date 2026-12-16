@@ -10,7 +10,7 @@
 | GLFW 3.2.1、FreeType 2.5.5、Bullet 2.82 | 随 Cocos 构建所带的预编译依赖，许可分别为 zlib、FreeType Project License、zlib。补充许可位于 `ThirdParty/Notices/` |
 | Visual C++ x86 运行库 | `msvcp140.dll` 与 `vcruntime140.dll` 取自 Visual Studio 2026 的 `Microsoft.VC145.CRT` 发布目录，依 Microsoft 软件许可条款分发。Windows 自带 Universal CRT |
 
-Noto 字体来自上游 `Sans2.004` 标签的 `Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf`。SHA-256 为 `2c76254f6fc379fdfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b`。许可原文与字体并列。 [Noto 上游版本](https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004)
+Noto 字体来自上游 `Sans2.004` 标签的 `Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf`。随包字体的 SHA-256 为 `2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b`。许可原文与字体并列。 [Noto 上游版本](https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004)
 
 引擎保持独立安装，运行包附原始许可而团队源码位于 `Classes/`、`src/` 和 `Tests/`。GLFW 与 Bullet 通告摘自引擎附带的 Windows 头文件。FreeType 采用对应版本的 FTL 原文。 [Cocos2d-x 官方源码](https://github.com/cocos2d/cocos2d-x/tree/cocos2d-x-3.17.2) · [FreeType 2.5.5 许可证](https://github.com/freetype/freetype/blob/VER-2-5-5/docs/FTL.TXT)
 
