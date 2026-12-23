@@ -337,27 +337,48 @@ private:
         page();
         auto* layout = DrawNode::create();
         screen_->addChild(layout);
-        panelAt(layout, {64, 222, 464, 305});
-        panelAt(layout, {554, 222, 662, 305});
-        label(screen_, "操作说明", 52, {64, 594});
-        label(screen_, "键盘", 24, {91, 484}, gold);
-        keycap(screen_, "WASD", {128, 423}, 74);
-        label(screen_, "或方向键，移动和转向", 19, {182, 423});
-        keycap(screen_, "E", {128, 365}, 38);
-        label(screen_, "操作面前高亮的工位", 19, {182, 365});
-        keycap(screen_, "Esc", {128, 307}, 54);
-        label(screen_, "暂停或继续", 19, {182, 307});
+        label(screen_, "操作说明", 44, {64, 642});
+        keycap(screen_, "WASD", {440, 642}, 76);
+        label(screen_, "或方向键移动、转向", 18, {491, 642});
+        keycap(screen_, "E", {737, 642}, 38);
+        label(screen_, "操作面前的工位", 18, {770, 642});
+        keycap(screen_, "Esc", {1002, 642}, 54);
+        label(screen_, "暂停或继续", 18, {1043, 642});
 
-        label(screen_, "第一单 · 田园沙拉", 24, {583, 484}, gold);
-        label(screen_, "1   取盘处按 E 拿空盘，到装盘台按 E 放下。", 20, {583, 431});
-        label(screen_, "2   取生菜，切配台按 E，等 2 秒再按 E 取回。", 20, {583, 390});
-        label(screen_, "3   装盘台按 E 加入生菜。番茄重复第 2、3 步。", 20, {583, 349});
-        label(screen_, "4   空手再按 E 端盘，到出餐口按 E 交付。", 20, {583, 308}, gold);
-        label(screen_, "订单列出所需食材。倒计时结束前交对菜才得分。", 18, {583, 257}, muted);
-        label(screen_, "一次只能拿一件。", 17, {91, 257}, muted);
-        label(screen_, "鸡排用熟鸡肉，能量碗另加切配生菜。鸡肉切配后加热 5 秒，再过 4 秒烧焦。", 18, {298, 163});
-        label(screen_, "焦物取走丢进垃圾桶。营业结束时达到目标分即可过关。", 17, {298, 128}, muted);
-        button(screen_, "返回主菜单", {163, 145}, 198, [this] { navigate([this] { showMenu(); }); });
+        label(screen_, "先摆盘", 23, {64, 557}, gold);
+        label(screen_, "在取盘处按 E 拿空盘，到装盘台按 E 放下。一次只能拿一件，食材要逐份放进同一个盘。", 20, {177, 557});
+        const auto recipe = [&](float x, const char* name, const char* points,
+                                const std::array<const char*, 4>& steps) {
+            panelAt(layout, {x, 252, 368, 258});
+            label(screen_, name, 26, {x + 22, 469}, gold);
+            label(screen_, points, 19, {x + 344, 469}, mint, 1);
+            art::rule(layout, {x + 22, 438}, {x + 346, 438}, 1, border);
+            for (std::size_t i = 0; i < steps.size(); ++i) {
+                const float y = 407 - 39 * static_cast<float>(i);
+                label(screen_, std::to_string(i + 1), 17, {x + 22, y}, muted);
+                label(screen_, steps[i], 19, {x + 49, y});
+            }
+        };
+        recipe(64, "田园沙拉", "100 分", {
+            "取生菜，切配台按 E 放下。",
+            "等 2 秒按 E 取走，按 E 装盘。",
+            "取番茄，切配 2 秒后取走。",
+            "按 E 加入同一盘，再端盘。"});
+        recipe(456, "香煎鸡排", "140 分", {
+            "取鸡肉，切配 2 秒后按 E 取走。",
+            "到加热台按 E 放入鸡肉。",
+            "加热 5 秒，熟后按 E 取走。",
+            "到装盘台按 E 装盘，再端盘。"});
+        recipe(848, "鸡肉能量碗", "180 分", {
+            "取生菜，切配 2 秒后取走。",
+            "按 E 装盘，盘子留在装盘台。",
+            "取鸡肉，切配 2 秒再加热 5 秒。",
+            "取熟鸡肉，加入同一盘再端盘。"});
+        label(screen_, "再出餐", 23, {64, 202}, gold);
+        label(screen_, "装齐后，空手面对装盘台再按 E 端盘。到出餐口按 E 交付，订单超时前交对菜才得分。", 20, {177, 202});
+        label(screen_, "鸡肉熟后再过 4 秒会烧焦。取走焦物，投入垃圾桶。", 18, {320, 127}, muted);
+        label(screen_, "提前端盘可放回装盘台补料。营业结束时达到目标分即可过关。", 18, {320, 93}, muted);
+        button(screen_, "返回主菜单", {163, 110}, 198, [this] { navigate([this] { showMenu(); }); });
     }
 
     void showLevels() {

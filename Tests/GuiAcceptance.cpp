@@ -218,6 +218,7 @@ private:
             CHECK(game.shows("今晚不打烊"));
             game.click("操作说明");
             CHECK(game.shows("操作说明"));
+            CHECK(game.shows("田园沙拉") && game.shows("香煎鸡排") && game.shows("鸡肉能量碗"));
             game.click("返回主菜单");
             return "01-main-menu.png";
         case 1:
