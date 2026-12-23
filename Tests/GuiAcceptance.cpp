@@ -304,6 +304,21 @@ private:
             CHECK(game.shows("今晚不打烊") && observation_->live == nullptr);
             CHECK(game.startLevel(levels_.at(1)).code == ResultCode::Ok);
             CHECK(game.getSnapshot().grid == levelTwo().grid);
+            // Return a partial plate after a refused delivery and finish the same salad.
+            placeEmptyPlate(game);
+            chop(game, StationKind::LettuceSupply);
+            use(game, StationKind::Plating);
+            use(game, StationKind::Plating);
+            expectRejected(interactAt(game, StationKind::Serving), ResultCode::IncompleteDish);
+            CHECK(game.shows("先放回装盘台，再加\n切配番茄 或 熟鸡肉"));
+            use(game, StationKind::Plating);
+            chop(game, StationKind::TomatoSupply);
+            use(game, StationKind::Plating);
+            CHECK(game.shows("生菜+番茄"));
+            use(game, StationKind::Plating);
+            serve(game, RecipeId::R1, 100, kMoveRepeatMs);
+            CHECK(game.pause().code == ResultCode::Ok);
+            CHECK(game.restart().code == ResultCode::Ok);
             makeChickenPlate(game, true, kMoveRepeatMs);
             serve(game, RecipeId::R3, 180, kMoveRepeatMs);
             CHECK(game.shows("180 / 420") && game.shows("鸡肉能量碗已出餐  +180"));

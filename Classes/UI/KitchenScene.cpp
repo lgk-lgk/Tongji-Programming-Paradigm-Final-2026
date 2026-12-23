@@ -133,6 +133,73 @@ const char* processText(const StationView& station) {
     }
 }
 
+bool containsFood(const std::vector<Ingredient>& foods, const Ingredient& wanted) {
+    return std::any_of(foods.begin(), foods.end(), [&](const Ingredient& food) {
+        return food.kind == wanted.kind && food.state == wanted.state;
+    });
+}
+
+bool fitsOrder(const Item& plate, const RecipeInfo& recipe) {
+    return std::all_of(plate.plateContents.begin(), plate.plateContents.end(), [&](const Ingredient& food) {
+        return containsFood(recipe.requirements, food);
+    });
+}
+
+const Item& activePlate(const GameSnapshot& game) {
+    if (game.player.held.kind == ItemKind::Plate) return game.player.held;
+    for (const auto& station : game.stations) {
+        if (station.kind == StationKind::Plating) return station.item;
+    }
+    return game.player.held;
+}
+
+// A single ingredient can fit two live orders. Show both choices until the player commits.
+std::string plateHint(const GameSnapshot& game) {
+    const auto& plate = activePlate(game);
+    const bool carried = game.player.held.kind == ItemKind::Plate;
+    if (plate.plateContents.empty()) {
+        return carried ? "空盘放到装盘台，按 E 放下" : "按订单取料，切配后装盘";
+    }
+    std::string choices;
+    for (const auto& recipe : game.recipes) {
+        const bool live = std::any_of(game.orders.begin(), game.orders.end(),
+            [&](const OrderView& order) { return order.recipe == recipe.id; });
+        if (!live || !fitsOrder(plate, recipe)) continue;
+        if (plate.plateContents.size() == recipe.requirements.size()) {
+            return carried ? "到出餐口按 E 交付" : "已装齐，空手按 E 端盘";
+        }
+        for (const auto& food : recipe.requirements) {
+            if (containsFood(plate.plateContents, food)) continue;
+            if (!choices.empty()) choices += " 或 ";
+            choices += food.state == IngredientState::Cooked ? "熟" : "切配";
+            choices += ingredientName(food.kind);
+        }
+    }
+    if (choices.empty()) return "当前没有适合这盘菜的订单";
+    return (carried ? "先放回装盘台，再加\n" : "还需加入\n") + choices;
+}
+
+std::string nextStep(const GameSnapshot& game) {
+    const auto& held = game.player.held;
+    if (held.kind == ItemKind::Plate) return plateHint(game);
+    if (held.kind == ItemKind::Ingredient) {
+        const auto& food = held.ingredient;
+        if (food.state == IngredientState::Burnt) return "到垃圾桶按 E 丢弃";
+        if (food.state == IngredientState::Raw) return "切配台按 E，等 2 秒再按 E 取";
+        if (food.kind == IngredientKind::Chicken && food.state == IngredientState::Chopped)
+            return "加热台按 E，5 秒后取走";
+        return activePlate(game).kind == ItemKind::Plate ? "到装盘台按 E 加入食材" :
+            "先放暂存台，再取空盘放到装盘台";
+    }
+    for (const auto& station : game.stations) {
+        if (station.process == ProcessState::Ready)
+            return std::string(stationName(station.kind)) + "已完成，按 E 取走";
+        if (station.process == ProcessState::Cutting || station.process == ProcessState::Heating)
+            return std::string(stationName(station.kind)) + "加工中，完成后按 E 取走";
+    }
+    if (activePlate(game).kind != ItemKind::Plate) return "去取盘处按 E 拿空盘";
+    return plateHint(game);
+}
 class KitchenScene final : public Scene {
 public:
     bool setup(SessionFactory factory, bool preview) {
@@ -339,6 +406,8 @@ private:
         }
         session_ = std::move(session);
         state_ = session_->getSnapshot();
+        tutorial_ = !preview_ && !visitedFirst_ && state_.levelId == "level1";
+        visitedFirst_ = visitedFirst_ || tutorial_;
         showBoard();
         consume(result);
         render(0);
@@ -406,6 +475,7 @@ private:
         facing_ = label(screen_, "", 23, {913, 374});
         stationState_ = label(screen_, "", 15, {913, 348}, muted);
         actionKey_ = keycap(screen_, "E", {1204, 371}, 32);
+        guide_ = label(screen_, "", 17, {525, 40}, gold);
         label(screen_, "厨房提示", 16, {913, 306}, muted);
         art::rectangle(layout, {913, 224, 309, 62}, rgb(0x1d2c25));
         art::rectangle(layout, {913, 224, 3, 62}, rgb(0x799379));
@@ -429,7 +499,19 @@ private:
         change(timer_, clockText(state_.remainingMs));
         change(score_, std::to_string(state_.stats.score) + " / " + std::to_string(state_.stats.targetScore));
         change(held_, itemText(state_.player.held));
-        change(feedbackLabel_, feedback_.empty() ? "面向工位后按 E 交互" : feedback_.front().message);
+        const auto& plate = activePlate(state_);
+        auto hint = nextStep(state_);
+        if (tutorial_ && state_.stats.servedCount == 0) {
+            auto step = hint;
+            if (state_.player.held.kind == ItemKind::None && hint == "按订单取料，切配后装盘") {
+                step = "做沙拉先去生菜箱按 E 取生菜，切好后放进盘中";
+            }
+            std::replace(step.begin(), step.end(), '\n', ' ');
+            change(guide_, "首单指引  ·  " + step);
+        } else {
+            change(guide_, "");
+        }
+        change(feedbackLabel_, feedback_.empty() ? hint : feedback_.front().message);
         feedbackLabel_->setTextColor(Color4B(feedback_.empty() ? muted : feedback_.front().tone));
         timer_->setTextColor(Color4B(state_.remainingMs <= 20000 ? coral : text));
         noOrders_->setVisible(state_.orders.empty() && state_.phase != GamePhase::Finished);
@@ -484,6 +566,11 @@ private:
                     if (!requirements.empty()) requirements += "\n";
                     requirements += std::string(ingredientName(entry.kind)) + " · " + preparation(entry.state);
                     art::ingredient(card.details, {24, row}, entry, .72f);
+                    if (fitsOrder(plate, *recipe) && containsFood(plate.plateContents, entry)) {
+                        const auto green = rgb(0x277344);
+                        art::rule(card.details, {226, row}, {231, row - 5}, 3, green);
+                        art::rule(card.details, {231, row - 5}, {241, row + 6}, 3, green);
+                    }
                     row -= 20;
                 }
             }
@@ -529,8 +616,17 @@ private:
             } else {
                 art::object(board_, at + Vec2(0, 4), station.item, .92f);
             }
-            change(stationLabels_[i], station.burnRemainingMs > 0 ?
+            if (station.kind == StationKind::Plating && occupied) {
+                std::string contents;
+                for (const auto& food : station.item.plateContents) {
+                    if (!contents.empty()) contents += "+";
+                    contents += ingredientName(food.kind);
+                }
+                change(stationLabels_[i], contents.empty() ? "空盘" : contents);
+            } else {
+                change(stationLabels_[i], station.burnRemainingMs > 0 ?
                    "趁热 " + clockText(station.burnRemainingMs) : (occupied || focused ? processText(station) : ""));
+            }
             const auto stateColor = burnt ? coral : (station.burnRemainingMs > 0 ? gold : muted);
             stationLabels_[i]->setTextColor(Color4B(stateColor));
             if (station.processTotalMs > 0) {
@@ -561,9 +657,19 @@ private:
                    event.type == EventType::FoodBurnt || event.type == EventType::ItemDiscarded;
         });
         if (failed || urgent) feedback_.clear();
-        if (failed) notify(resultText(result.code), coral);
+        if (result.code == ResultCode::IncompleteDish && !state_.player.held.plateContents.empty()) {
+            notify(plateHint(state_), coral);
+        } else if (failed) {
+            notify(resultText(result.code), coral);
+        }
         for (const auto& event : result.events) {
             if (event.type == EventType::LevelStarted || event.type == EventType::LevelRestarted) feedback_.clear();
+            // Keep the next action visible instead of queuing routine pickup messages.
+            if (event.type == EventType::ItemTaken || event.type == EventType::ItemPlaced ||
+                event.type == EventType::IngredientAdded || event.type == EventType::ProcessingStarted) {
+                feedback_.clear();
+                continue;
+            }
             const bool warning = event.type == EventType::FoodBurnt || event.type == EventType::OrderExpired;
             const auto tone = warning ? coral : (event.type == EventType::OrderServed ? mint : text);
             notify(eventText(event, state_), tone);
@@ -664,6 +770,9 @@ private:
     Label* held_ = nullptr;
     Label* facing_ = nullptr;
     Label* stationState_ = nullptr;
+    bool visitedFirst_ = false;
+    bool tutorial_ = false;
+    Label* guide_ = nullptr;
     Label* feedbackLabel_ = nullptr;
     Label* combo_ = nullptr;
     std::array<OrderCard, kMaxActiveOrders> orders_;
