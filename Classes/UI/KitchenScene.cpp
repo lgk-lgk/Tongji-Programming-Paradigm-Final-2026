@@ -281,19 +281,15 @@ private:
         keycap(screen_, "Esc", {128, 307}, 54);
         label(screen_, "暂停或继续", 19, {182, 307});
 
-        label(screen_, "出餐顺序", 24, {583, 484}, gold);
-        const std::array<const char*, 4> steps{"取料", "切配 / 加热", "装盘", "出餐"};
-        const std::array<StationKind, 4> stations{StationKind::TomatoSupply, StationKind::Heating,
-                                                  StationKind::Plating, StationKind::Serving};
-        for (std::size_t i = 0; i < steps.size(); ++i) {
-            const float x = 633 + 156 * static_cast<float>(i);
-            art::fixture(layout, {x, 407}, 65, stations[i]);
-            if (i == 0) art::ingredient(layout, {x, 409}, {IngredientKind::Tomato, IngredientState::Raw});
-            label(screen_, steps[i], 19, {x, 354}, text, .5f);
-            if (i + 1 < steps.size()) label(screen_, "→", 25, {x + 78, 406}, muted, .5f);
-        }
-        label(screen_, "一次拿一件。鸡肉加热 5 秒成熟，再过 4 秒烧焦。", 19, {583, 282}, muted);
-        if (preview_) label(screen_, "预览从放置空盘开始，再分别切配生菜和番茄。", 17, {554, 174}, gold);
+        label(screen_, "第一单 · 田园沙拉", 24, {583, 484}, gold);
+        label(screen_, "1   取盘处按 E 拿空盘，到装盘台按 E 放下。", 20, {583, 431});
+        label(screen_, "2   取生菜，切配台按 E，等 2 秒再按 E 取回。", 20, {583, 390});
+        label(screen_, "3   装盘台按 E 加入生菜。番茄重复第 2、3 步。", 20, {583, 349});
+        label(screen_, "4   空手再按 E 端盘，到出餐口按 E 交付。", 20, {583, 308}, gold);
+        label(screen_, "订单列出所需食材。倒计时结束前交对菜才得分。", 18, {583, 257}, muted);
+        label(screen_, "一次只能拿一件。", 17, {91, 257}, muted);
+        label(screen_, "鸡排用熟鸡肉，能量碗另加切配生菜。鸡肉切配后加热 5 秒，再过 4 秒烧焦。", 18, {298, 163});
+        label(screen_, "焦物取走丢进垃圾桶。营业结束时达到目标分即可过关。", 17, {298, 128}, muted);
         button(screen_, "返回主菜单", {163, 145}, 198, [this] { navigate([this] { showMenu(); }); });
     }
 
@@ -501,7 +497,7 @@ private:
             art::rule(board_, impact + Vec2(-4, 4), impact + Vec2(4, -4), 2, coral);
         }
         const char* selected = "没有相邻工位";
-        const char* selectedState = "走到工位前并转向";
+        std::string selectedState = "走到工位前并转向";
         for (std::size_t i = 0; i < state_.stations.size(); ++i) {
             const auto& station = state_.stations[i];
             const auto at = point(station.pos);
@@ -511,6 +507,15 @@ private:
             if (focused) {
                 selected = stationName(station.kind);
                 selectedState = processText(station);
+                if (station.kind == StationKind::Plating) {
+                    if (!occupied) {
+                        selectedState = "先从取盘处拿空盘，按 E 放下";
+                    } else if (state_.player.held.kind == ItemKind::None) {
+                        selectedState = itemText(station.item) + "  ·  E 端盘";
+                    } else {
+                        selectedState = itemText(station.item) + "  ·  E 加料";
+                    }
+                }
                 art::target(board_, at, tile_);
             }
             if (station.item.kind == ItemKind::None) {
@@ -621,7 +626,8 @@ private:
             button(overlay_, "选择关卡", {555, 216}, 152, [this] { navigate([this] { showLevels(); }); },
                    ButtonStyle::Paper);
         } else {
-            label(overlay_, "关卡、订单与加工时间已停止", 19, {640, 404}, paperMuted, .5f);
+            label(overlay_, "先放空盘，食材逐份加工后按 E 装进同一盘", 18, {640, 428}, paperMuted, .5f);
+            label(overlay_, "装齐后再按 E 端盘，到出餐口按 E", 19, {640, 394}, accent, .5f);
             button(overlay_, "继续营业", {640, 335}, 322, [this] { navigate([this] { togglePause(); }); },
                    ButtonStyle::Accent);
             button(overlay_, "重新开始", {555, 269}, 152, [this] { navigate([this] { restart(); }); },
