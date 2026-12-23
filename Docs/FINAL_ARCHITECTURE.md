@@ -18,6 +18,7 @@ flowchart LR
 | `Classes/Shared/GameContract.h` | 公开 `IGameSession`、配置、命令结果、事件和快照。快照按值返回，允许界面缓存 |
 | `Classes/Levels/LevelCatalog.cpp` | `makeLevels` 返回两套原创网格、订单计划和目标。连击模式只改选中关卡的本局配置副本 |
 | `Classes/UI/KitchenScene.cpp` | 管理场景、单个会话及菜单导航。用 `unique_ptr` 持有会话。Cocos 树拥有节点，成员中的绘制指针用于访问当前页面 |
+| `Classes/UI/KitchenArt.cpp` | 用 DrawNode 绘制店面、两种厨房地面、工位和道具。场景创建时绘制墙地与工位，逐帧更新选中、加工、角色与道具，状态统一读取会话快照 |
 | `Classes/UI/InputController.cpp` | 把按下沿和按住方向转换成队列中的指令。最后仍按住的方向优先，失焦与场景退出清除输入 |
 | `Classes/Core/GameSession.cpp` | 组合地图、玩家、工位和订单。协调时钟、指令及结算。进入新关或重开时重建一局的可变状态 |
 | `Classes/Core/GridMap.cpp`、`Player.h` | 网格校验、工位 ID、位置朝向和手持槽位。BFS 检查每种必要工位均有可走到的相邻格 |

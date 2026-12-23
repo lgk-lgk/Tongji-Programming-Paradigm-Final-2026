@@ -14,6 +14,8 @@
 
 优先选择相同工具链和 SDK。下载页可能提供更新的 VS 2026 维护版本。若实际选到不同的编译器维护版本，记录其版本，在新目录重新完成 Debug 和 Release 验证。此处使用 Windows 桌面 CMake 流程，Python、Cocos Console 和 Android 工具链均无需参与构建。
 
+上表为 12 月 16 日交付版的环境。12 月 23 日界面候选版使用更新后的 Visual Studio 2026 18.13.12514.329、MSVC 19.52.37032、CMake 4.3.1-msvc1，SDK 仍使用 10.0.26100.0。CMake 更新后如果旧缓存提示找不到 `share/cmake-4.2/Modules`，用 `-BuildRoot .\build\fresh` 从新目录配置。
+
 ## 正式游戏复建
 
 甘翔可先在 Windows 10/11 上解压课程总包，双击 `Windows/KitchenRush.exe` 核对随包版本。随后从总包目录在 PowerShell 中执行以下命令，将同一版源码检出到一处新的项目目录。示例的 `D:\Dev\CocosDev` 可改为本机工作目录。

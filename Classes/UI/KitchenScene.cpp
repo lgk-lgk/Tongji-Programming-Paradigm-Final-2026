@@ -1,5 +1,6 @@
 #include "KitchenScene.h"
 #include "InputController.h"
+#include "KitchenArt.h"
 #include "KitchenText.h"
 #include "../Levels/LevelCatalog.h"
 
@@ -7,7 +8,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <deque>
 #include <utility>
 
@@ -16,20 +16,26 @@ namespace {
 
 using namespace cocos2d;
 
-const Color4F ink(0.11f, 0.10f, 0.15f, 1);
-const Color4F panel(0.18f, 0.15f, 0.20f, 1);
-const Color4F text(1, 0.94f, 0.84f, 1);
-const Color4F muted(0.81f, 0.74f, 0.68f, 1);
-const Color4F coral(0.99f, 0.49f, 0.39f, 1);
-const Color4F gold(1, 0.77f, 0.42f, 1);
-const Color4F mint(0.60f, 0.84f, 0.66f, 1);
+using art::rgb;
 
-void box(DrawNode* draw, float x, float y, float w, float h, const Color4F& color) {
-    draw->drawSolidRect({x, y}, {x + w, y + h}, color);
-}
+const auto panel = rgb(0x26372f);
+const auto border = rgb(0x586959);
+const auto text = rgb(0xf7ebd3);
+const auto muted = rgb(0xb9c4ae);
+const auto coral = rgb(0xf2a089);
+const auto gold = rgb(0xf1c282);
+const auto mint = rgb(0xb8d4a6);
+const auto paperInk = rgb(0x293d35);
+const auto paperMuted = rgb(0x5a6451);
+const auto paperRed = rgb(0xa14131);
+const Vec2 boardCenter(452, 310);
 
-void dot(DrawNode* draw, Vec2 at, float r, const Color4F& color) {
-    draw->drawSolidCircle(at, r, 0, 24, 1, 1, color);
+void panelAt(DrawNode* draw, const Rect& bounds) {
+    auto shadow = bounds;
+    shadow.origin += Vec2(1, -4);
+    art::rectangle(draw, shadow, rgb(0x101915, .65f));
+    art::rectangle(draw, bounds, panel);
+    art::outline(draw, bounds, border);
 }
 
 Label* label(Node* parent, const std::string& value, float size, Vec2 at,
@@ -50,21 +56,53 @@ void change(Label* node, const std::string& value) {
     if (node->getString() != value) node->setString(value);
 }
 
+enum class ButtonStyle { Accent, Secondary, Quiet, Paper };
+
 void button(Node* parent, const char* title, Vec2 center, float w,
-            const std::function<void()>& action, bool primary = false) {
-    auto face = [&](Color4F fill) {
+            const std::function<void()>& action, ButtonStyle style = ButtonStyle::Secondary) {
+    const bool accent = style == ButtonStyle::Accent;
+    const bool paper = style == ButtonStyle::Paper;
+    const bool quiet = style == ButtonStyle::Quiet;
+    const auto normal = accent ? gold : (paper ? rgb(0xe6d8b9) : (quiet ? rgb(0x25362e, .14f) : panel));
+    const auto pressed = accent ? rgb(0xffd8a0) : (paper ? rgb(0xd9cbaa) : rgb(0x415749));
+    const auto stroke = accent ? rgb(0xe6ac69) : (paper ? rgb(0xab9d7c) : border);
+    const auto lettering = accent || paper ? paperInk : text;
+    constexpr float height = 46;
+    auto face = [&](const Color4F& fill, bool active) {
         auto* node = DrawNode::create();
-        node->setContentSize({w, 42});
-        box(node, 0, 0, w, 42, fill);
-        label(node, title, 18, {w / 2, 21}, primary ? ink : text, 0.5f);
+        node->setContentSize({w, height});
+        if (!quiet || active) {
+            if (accent) art::rectangle(node, {0, 0, w, height}, rgb(0x94673f));
+            const float y = accent && !active ? 3.f : 0.f;
+            art::rectangle(node, {0, y, w, height - y}, fill);
+            art::outline(node, {0, y, w, height - y}, stroke);
+        }
+        if (accent) {
+            label(node, title, 20, {19, 24}, lettering);
+            art::rule(node, {w - 35, 24}, {w - 17, 24}, 1.5f, lettering);
+            art::rule(node, {w - 22, 29}, {w - 17, 24}, 1.5f, lettering);
+            art::rule(node, {w - 22, 19}, {w - 17, 24}, 1.5f, lettering);
+        } else {
+            label(node, title, 17, {w / 2, 23}, lettering, .5f);
+        }
         return node;
     };
-    auto* item = MenuItemSprite::create(face(primary ? gold : panel),
-                                        face(primary ? coral : Color4F(0.30f, 0.24f, 0.28f, 1)),
+    auto* item = MenuItemSprite::create(face(normal, false), face(pressed, true),
                                         [action](Ref*) { action(); });
     auto* menu = Menu::create(item, nullptr);
     menu->setPosition(center);
     parent->addChild(menu, 2);
+}
+
+DrawNode* keycap(Node* parent, const char* title, Vec2 center, float width) {
+    auto* key = DrawNode::create();
+    key->setPosition(center);
+    art::rectangle(key, {-width / 2, -13, width, 27}, rgb(0x384c40));
+    art::outline(key, {-width / 2, -13, width, 27}, rgb(0x647562));
+    art::rule(key, {-width / 2 + 2, -10}, {width / 2 - 2, -10}, 1, rgb(0x202e26));
+    label(key, title, 14, {0, 1}, text, .5f);
+    parent->addChild(key);
+    return key;
 }
 
 bool translate(EventKeyboard::KeyCode code, UiKey& mapped) {
@@ -83,40 +121,6 @@ bool translate(EventKeyboard::KeyCode code, UiKey& mapped) {
     default: return false;
     }
     return true;
-}
-
-Vec2 facingVector(Direction direction) {
-    switch (direction) {
-    case Direction::Down: return {0, -1};
-    case Direction::Left: return {-1, 0};
-    case Direction::Right: return {1, 0};
-    default: return {0, 1};
-    }
-}
-
-void food(DrawNode* draw, Vec2 at, const Ingredient& value, float scale = 1) {
-    Color4F color = mint;
-    if (value.kind == IngredientKind::Tomato) color = coral;
-    if (value.kind == IngredientKind::Chicken) color = gold;
-    if (value.state == IngredientState::Burnt) color = Color4F(0.28f, 0.20f, 0.20f, 1);
-    if (value.state == IngredientState::Cooked) color = Color4F(0.86f, 0.52f, 0.25f, 1);
-    if (value.state == IngredientState::Chopped) {
-        box(draw, at.x - 8 * scale, at.y - 3 * scale, 7 * scale, 7 * scale, color);
-        box(draw, at.x + 2 * scale, at.y - 5 * scale, 7 * scale, 7 * scale, color);
-    } else {
-        dot(draw, at, 8 * scale, color);
-        box(draw, at.x - 2 * scale, at.y + 5 * scale, 4 * scale, 4 * scale, muted);
-    }
-}
-
-void item(DrawNode* draw, Vec2 at, const Item& value) {
-    if (value.kind == ItemKind::Ingredient) food(draw, at, value.ingredient);
-    if (value.kind != ItemKind::Plate) return;
-    dot(draw, at, 11, text);
-    dot(draw, at, 8, Color4F(0.81f, 0.72f, 0.58f, 1));
-    for (std::size_t i = 0; i < value.plateContents.size(); ++i) {
-        food(draw, at + Vec2(-4 + 8 * static_cast<float>(i), 0), value.plateContents[i], 0.53f);
-    }
 }
 
 const char* processText(const StationView& station) {
@@ -210,10 +214,15 @@ public:
 private:
     struct OrderCard {
         Node* root = nullptr;
-        DrawNode* ingredients = nullptr;
+        DrawNode* details = nullptr;
         Label* name = nullptr;
         Label* time = nullptr;
         Label* requirements = nullptr;
+    };
+
+    struct Feedback {
+        std::string message;
+        Color4F tone;
     };
 
     void navigate(const std::function<void()>& action) { navigation_ = action; }
@@ -229,9 +238,7 @@ private:
         screen_ = Node::create();
         addChild(screen_);
         overlay_ = nullptr;
-        auto* backdrop = DrawNode::create();
-        box(backdrop, 0, 0, 1280, 720, ink);
-        screen_->addChild(backdrop);
+        art::backdrop(screen_);
         if (preview_) label(screen_, "Mock 界面预览", 15, {1240, 700}, gold, 1);
     }
 
@@ -245,40 +252,49 @@ private:
         leave();
         page();
         auto* shop = DrawNode::create();
-        box(shop, 650, 110, 580, 490, panel);
-        box(shop, 720, 250, 440, 275, Color4F(0.25f, 0.20f, 0.25f, 1));
-        box(shop, 753, 292, 160, 169, Color4F(0.29f, 0.36f, 0.42f, 1));
-        box(shop, 967, 292, 160, 169, Color4F(0.36f, 0.33f, 0.43f, 1));
-        dot(shop, {869, 421}, 15, gold);
-        for (int stripe = 0; stripe < 8; ++stripe) {
-            box(shop, 688 + stripe * 63, 461, 63, 66, stripe % 2 ? text : coral);
-        }
-        box(shop, 682, 273, 512, 16, gold);
-        box(shop, 758, 294, 146, 15, coral);
-        box(shop, 975, 294, 146, 15, coral);
-        food(shop, {801, 332}, {IngredientKind::Lettuce, IngredientState::Raw}, 2);
-        food(shop, {851, 332}, {IngredientKind::Tomato, IngredientState::Raw}, 2);
-        dot(shop, {1044, 337}, 26, text);
-        dot(shop, {1044, 337}, 18, gold);
+        art::storefront(shop);
+        art::rule(shop, {77, 481}, {470, 481}, 1, border);
+        art::rule(shop, {77, 481}, {129, 481}, 2, gold);
         screen_->addChild(shop);
-        label(screen_, "KITCHEN RUSH", 20, {72, 524}, gold);
-        label(screen_, "今晚不打烊", 63, {68, 441});
-        label(screen_, "接单、备菜、把最后一餐送出厨房。", 23, {72, 361}, muted);
-        button(screen_, "开始营业", {182, 277}, 220, [this] { navigate([this] { showLevels(); }); }, true);
-        button(screen_, "操作说明", {182, 220}, 220, [this] { navigate([this] { showHelp(); }); });
-        button(screen_, "退出", {182, 163}, 220, [] { Director::getInstance()->end(); });
+        label(screen_, "街角小馆", 20, {889, 568}, rgb(0xe6c38a), .5f);
+        label(screen_, "K I T C H E N   R U S H", 18, {77, 509}, gold);
+        label(screen_, "今晚不打烊", 77, {72, 415});
+        label(screen_, "在打烊前，把客人的餐送上桌。", 22, {77, 345}, muted);
+        button(screen_, "开始营业", {207, 261}, 260, [this] { navigate([this] { showLevels(); }); },
+               ButtonStyle::Accent);
+        button(screen_, "操作说明", {147, 205}, 140, [this] { navigate([this] { showHelp(); }); });
+        button(screen_, "退出", {268, 205}, 102, [] { Director::getInstance()->end(); }, ButtonStyle::Quiet);
     }
 
     void showHelp() {
         page();
-        label(screen_, "操作说明", 48, {72, 588});
-        label(screen_, "WASD / 方向键　　移动和转向", 28, {72, 473}, gold);
-        label(screen_, "E　　与面前高亮的工位交互", 28, {72, 418});
-        label(screen_, "Esc　　暂停或继续", 28, {72, 363});
-        label(screen_, "取料 → 加工 → 装盘 → 出餐", 27, {72, 271}, gold);
-        label(screen_, "一次只能拿一件物品。看准订单剩余时间，鸡肉熟后及时离火。", 23, {72, 218}, muted);
-        if (preview_) label(screen_, "Mock 体验从放置空盘开始，再分别切配生菜和番茄。", 18, {72, 178}, gold);
-        button(screen_, "返回主菜单", {178, 126}, 212, [this] { navigate([this] { showMenu(); }); });
+        auto* layout = DrawNode::create();
+        screen_->addChild(layout);
+        panelAt(layout, {64, 222, 464, 305});
+        panelAt(layout, {554, 222, 662, 305});
+        label(screen_, "操作说明", 52, {64, 594});
+        label(screen_, "键盘", 24, {91, 484}, gold);
+        keycap(screen_, "WASD", {128, 423}, 74);
+        label(screen_, "或方向键，移动和转向", 19, {182, 423});
+        keycap(screen_, "E", {128, 365}, 38);
+        label(screen_, "操作面前高亮的工位", 19, {182, 365});
+        keycap(screen_, "Esc", {128, 307}, 54);
+        label(screen_, "暂停或继续", 19, {182, 307});
+
+        label(screen_, "出餐顺序", 24, {583, 484}, gold);
+        const std::array<const char*, 4> steps{"取料", "切配 / 加热", "装盘", "出餐"};
+        const std::array<StationKind, 4> stations{StationKind::TomatoSupply, StationKind::Heating,
+                                                  StationKind::Plating, StationKind::Serving};
+        for (std::size_t i = 0; i < steps.size(); ++i) {
+            const float x = 633 + 156 * static_cast<float>(i);
+            art::fixture(layout, {x, 407}, 65, stations[i]);
+            if (i == 0) art::ingredient(layout, {x, 409}, {IngredientKind::Tomato, IngredientState::Raw});
+            label(screen_, steps[i], 19, {x, 354}, text, .5f);
+            if (i + 1 < steps.size()) label(screen_, "→", 25, {x + 78, 406}, muted, .5f);
+        }
+        label(screen_, "一次拿一件。鸡肉加热 5 秒成熟，再过 4 秒烧焦。", 19, {583, 282}, muted);
+        if (preview_) label(screen_, "预览从放置空盘开始，再分别切配生菜和番茄。", 17, {554, 174}, gold);
+        button(screen_, "返回主菜单", {163, 145}, 198, [this] { navigate([this] { showMenu(); }); });
     }
 
     void showLevels() {
@@ -286,22 +302,27 @@ private:
         page();
         auto* cards = DrawNode::create();
         screen_->addChild(cards);
-        label(screen_, "选择厨房", 50, {72, 590});
+        label(screen_, "选择厨房", 52, {64, 599});
+        label(screen_, "浅色标出工位，圆点标出起点。", 19, {67, 541}, muted);
         for (std::size_t i = 0; i < levels_.size(); ++i) {
-            const float x = 72 + 590 * static_cast<float>(i);
+            const float x = 64 + 584 * static_cast<float>(i);
             const auto& level = levels_[i];
-            box(cards, x, 202, 546, 314, panel);
-            box(cards, x, 508, 546, 8, i == 0 ? gold : coral);
-            label(screen_, level.name, 36, {x + 36, 450});
-            label(screen_, i == 0 ? "开放式厨房，熟悉备菜动线" : "工位分散，安排好并行加工", 22, {x + 36, 392}, muted);
-            label(screen_, "目标 " + std::to_string(level.targetScore) + " 分　 ·　 " +
-                  clockText(level.durationMs), 25, {x + 36, 330}, gold);
-            button(screen_, "进入厨房", {x + 146, 256}, 220, [this, i] { navigate([this, i] { begin(i); }); }, true);
+            panelAt(cards, {x, 230, 568, 254});
+            art::thumbnail(cards, level, {x + 16, 246, 278, 222}, i != 0);
+            label(screen_, level.name, 33, {x + 314, 430});
+            label(screen_, i == 0 ? "取料集中，适合熟悉动线" : "工位分散，适合并行备菜",
+                  17, {x + 314, 387}, muted);
+            art::rule(cards, {x + 314, 362}, {x + 546, 362}, 1, border);
+            label(screen_, clockText(level.durationMs) + "   ·   目标 " + std::to_string(level.targetScore) + " 分",
+                  20, {x + 314, 336}, gold);
+            button(screen_, "进入厨房", {x + 430, 280}, 232,
+                   [this, i] { navigate([this, i] { begin(i); }); }, ButtonStyle::Accent);
         }
-        selectionError_ = label(screen_, "", 18, {292, 129}, coral);
-        button(screen_, "返回主菜单", {175, 129}, 206, [this] { navigate([this] { showMenu(); }); });
+        selectionError_ = label(screen_, "", 18, {281, 154}, coral);
+        button(screen_, "返回主菜单", {163, 154}, 198, [this] { navigate([this] { showMenu(); }); });
         if (!preview_) {
-            button(screen_, comboEnabled_ ? "连击奖励 开" : "连击奖励 关", {1100, 129}, 236, [this] {
+            label(screen_, "连续出餐可得额外分数", 17, {971, 154}, muted, 1);
+            button(screen_, comboEnabled_ ? "连击奖励 开" : "连击奖励 关", {1100, 154}, 232, [this] {
                 navigate([this] {
                     comboEnabled_ = !comboEnabled_;
                     showLevels();
@@ -332,65 +353,110 @@ private:
         page();
         auto* layout = DrawNode::create();
         screen_->addChild(layout);
-        box(layout, 28, 80, 836, 471, panel);
-        box(layout, 884, 80, 368, 471, panel);
-        box(layout, 885, 574, 367, 109, panel);
-        label(screen_, state_.levelName, 22, {907, 659}, gold);
-        label(screen_, "剩余时间", 15, {907, 622}, muted);
-        label(screen_, "得分 / 目标", 15, {1082, 622}, muted);
-        timer_ = label(screen_, "", 28, {906, 596});
-        score_ = label(screen_, "", 25, {1082, 596});
+        panelAt(layout, {34, 79, 833, 460});
+        panelAt(layout, {889, 79, 357, 460});
+        panelAt(layout, {889, 552, 357, 124});
+        art::outline(layout, {45, 90, 811, 438}, rgb(0x415547));
+        art::rectangle(layout, {51, 97, 799, 424}, rgb(0x1d2a23));
+        art::rule(layout, {914, 633}, {1220, 633}, 1, border);
+        art::rule(layout, {1042, 576}, {1042, 622}, 1, border);
+        label(screen_, "待做订单", 17, {34, 693}, muted);
+        label(screen_, state_.levelName, 21, {913, 651}, gold);
+        label(screen_, "剩余时间", 15, {913, 615}, muted);
+        label(screen_, "得分 / 目标", 15, {1061, 615}, muted);
+        timer_ = label(screen_, "", 32, {912, 583});
+        score_ = label(screen_, "", 28, {1060, 583});
+        metricBars_ = DrawNode::create();
+        screen_->addChild(metricBars_);
+        noOrders_ = label(screen_, "暂时没有待做订单", 17, {52, 604}, muted);
         for (std::size_t i = 0; i < orders_.size(); ++i) {
             auto& card = orders_[i];
             auto* root = DrawNode::create();
-            root->setPosition({28 + 284 * static_cast<float>(i), 574});
+            root->setPosition({34 + 278 * static_cast<float>(i), 552});
             screen_->addChild(root);
-            box(root, 0, 0, 264, 109, panel);
-            box(root, 0, 104, 264, 5, gold);
+            art::receipt(root, {0, 0, 264, 118}, true);
+            art::rule(root, {13, 70}, {251, 70}, 1, rgb(0xcdbb95));
             card.root = root;
-            card.ingredients = DrawNode::create();
-            root->addChild(card.ingredients);
-            card.name = label(root, "", 21, {14, 81});
-            card.time = label(root, "", 18, {250, 81}, gold, 1);
-            card.requirements = label(root, "", 16, {36, 39}, muted);
+            card.details = DrawNode::create();
+            root->addChild(card.details);
+            card.name = label(root, "", 23, {13, 92}, paperInk);
+            card.time = label(root, "", 19, {250, 92}, paperInk, 1);
+            card.requirements = label(root, "", 16, {43, 41}, paperMuted);
         }
+        tile_ = std::min(63.f, std::min(620.f / static_cast<float>(state_.grid.front().size()),
+                                      440.f / static_cast<float>(state_.grid.size())));
+        const bool late = state_.levelId == "level2";
+        art::room(layout, state_.grid, boardCenter, tile_, late);
+        for (const auto& station : state_.stations) art::fixture(layout, point(station.pos), tile_, station.kind);
         board_ = DrawNode::create();
         screen_->addChild(board_);
-        tile_ = std::min(72.f, std::min(810.f / static_cast<float>(state_.grid.front().size()),
-                                      449.f / static_cast<float>(state_.grid.size())));
         stationLabels_.clear();
         for (const auto& station : state_.stations) {
             const auto at = point(station.pos);
-            label(screen_, stationName(station.kind), 14, at + Vec2(0, 19), text, 0.5f);
-            stationLabels_.push_back(label(screen_, "", 12, at + Vec2(0, -20), muted, 0.5f));
+            label(screen_, stationName(station.kind), 14, at + Vec2(0, 21), text, .5f);
+            stationLabels_.push_back(label(screen_, "", 12, at + Vec2(0, -19), muted, .5f));
         }
         playerAt_ = point(state_.player.pos);
         blockedSeconds_ = 0;
-        label(screen_, "手持", 16, {906, 513}, muted);
-        held_ = label(screen_, "", 25, {906, 475}, text);
-        label(screen_, "面向工位", 16, {906, 420}, muted);
-        facing_ = label(screen_, "", 23, {906, 387}, text);
-        feedbackLabel_ = label(screen_, "", 21, {906, 301}, gold);
-        combo_ = label(screen_, "", 17, {906, 253}, mint);
-        label(screen_, "在面向工位时按 E", 17, {906, 153}, muted);
-        button(screen_, "暂停  Esc", {1151, 116}, 158, [this] { navigate([this] { togglePause(); }); });
-        label(screen_, "WASD / 方向键  移动", 16, {28, 42}, muted);
-        label(screen_, "E  交互     Esc  暂停", 16, {1252, 42}, muted, 1);
+        art::rectangle(layout, {913, 445, 62, 62}, rgb(0x1e2d26));
+        art::outline(layout, {913, 445, 62, 62}, border);
+        heldIcon_ = DrawNode::create();
+        screen_->addChild(heldIcon_);
+        label(screen_, "手持", 16, {993, 495}, muted);
+        held_ = label(screen_, "", 22, {993, 465});
+        art::rule(layout, {913, 429}, {1222, 429}, 1, border);
+        art::rule(layout, {913, 327}, {1222, 327}, 1, border);
+        label(screen_, "面向工位", 16, {913, 405}, muted);
+        facing_ = label(screen_, "", 23, {913, 374});
+        stationState_ = label(screen_, "", 15, {913, 348}, muted);
+        actionKey_ = keycap(screen_, "E", {1204, 371}, 32);
+        label(screen_, "厨房提示", 16, {913, 306}, muted);
+        art::rectangle(layout, {913, 224, 309, 62}, rgb(0x1d2c25));
+        art::rectangle(layout, {913, 224, 3, 62}, rgb(0x799379));
+        feedbackLabel_ = label(screen_, "", 19, {928, 255}, gold);
+        feedbackLabel_->setMaxLineWidth(280);
+        combo_ = label(screen_, "", 17, {913, 191}, mint);
+        button(screen_, "暂停  Esc", {1067, 119}, 308, [this] { navigate([this] { togglePause(); }); });
+        keycap(screen_, "WASD", {69, 40}, 70);
+        label(screen_, "或方向键移动", 15, {115, 40}, muted);
+        keycap(screen_, "E", {285, 40}, 31);
+        label(screen_, "交互", 15, {310, 40}, muted);
+        keycap(screen_, "Esc", {411, 40}, 47);
+        label(screen_, "暂停", 15, {444, 40}, muted);
     }
 
     Vec2 point(GridPos pos) const {
-        const auto width = static_cast<float>(state_.grid.front().size());
-        const auto height = static_cast<float>(state_.grid.size());
-        return {446 + (static_cast<float>(pos.x) + 0.5f - width / 2) * tile_,
-                315 + (height / 2 - static_cast<float>(pos.y) - 0.5f) * tile_};
+        return art::tileCenter(pos, state_.grid, boardCenter, tile_);
     }
 
     void render(float dt) {
         change(timer_, clockText(state_.remainingMs));
         change(score_, std::to_string(state_.stats.score) + " / " + std::to_string(state_.stats.targetScore));
         change(held_, itemText(state_.player.held));
-        change(feedbackLabel_, feedback_.empty() ? "" : feedback_.front());
+        change(feedbackLabel_, feedback_.empty() ? "面向工位后按 E 交互" : feedback_.front().message);
+        feedbackLabel_->setTextColor(Color4B(feedback_.empty() ? muted : feedback_.front().tone));
+        timer_->setTextColor(Color4B(state_.remainingMs <= 20000 ? coral : text));
+        noOrders_->setVisible(state_.orders.empty() && state_.phase != GamePhase::Finished);
+        heldIcon_->clear();
+        if (state_.player.held.kind == ItemKind::None) {
+            art::rule(heldIcon_, {933, 476}, {955, 476}, 1.3f, border);
+        } else {
+            art::object(heldIcon_, {944, 477}, state_.player.held, 1.5f);
+        }
         const auto& stats = state_.stats;
+        score_->setTextColor(Color4B(stats.targetReached ? mint : text));
+        metricBars_->clear();
+        const auto gaugeTrack = rgb(0x3b5144);
+        art::rectangle(metricBars_, {913, 561, 111, 4}, gaugeTrack);
+        art::rectangle(metricBars_, {1061, 561, 160, 4}, gaugeTrack);
+        const float timeFraction = std::clamp(static_cast<float>(state_.remainingMs) /
+            std::max(1.f, static_cast<float>(state_.remainingMs + state_.elapsedMs)), 0.f, 1.f);
+        if (timeFraction > 0) {
+            art::rectangle(metricBars_, {913, 561, 111 * timeFraction, 4}, state_.remainingMs <= 20000 ? coral : gold);
+        }
+        const float scoreFraction = std::clamp(static_cast<float>(stats.score) /
+                                               std::max(1.f, static_cast<float>(stats.targetScore)), 0.f, 1.f);
+        if (scoreFraction > 0) art::rectangle(metricBars_, {1061, 561, 160 * scoreFraction, 4}, mint);
         if (stats.comboEnabled && stats.comboCount > 0) {
             change(combo_, "连击 " + std::to_string(stats.comboCount) + "  +" +
                    std::to_string(stats.lastComboBonus) + "  余时 " + clockText(stats.comboRemainingMs));
@@ -405,17 +471,23 @@ private:
             const auto& order = state_.orders[i];
             const auto* recipe = recipeInfo(state_, order.recipe);
             const bool urgent = order.remainingMs <= 10000;
-            card.time->setTextColor(Color4B(urgent ? coral : gold));
+            card.time->setTextColor(Color4B(urgent ? paperRed : paperInk));
             change(card.name, recipe ? recipe->name : "订单");
             change(card.time, (urgent ? "急 " : "") + clockText(order.remainingMs));
             std::string requirements;
-            card.ingredients->clear();
+            card.details->clear();
+            const float progress = std::clamp(static_cast<float>(order.remainingMs) /
+                std::max(1.f, static_cast<float>(order.deadlineMs - order.spawnMs)), 0.f, 1.f);
+            art::rectangle(card.details, {13, 12, 238, 3}, rgb(0xdbcbab));
+            if (progress > 0) {
+                art::rectangle(card.details, {13, 12, 238 * progress, 3}, urgent ? paperRed : rgb(0x6b825f));
+            }
             if (recipe) {
-                float row = recipe->requirements.size() > 1 ? 49.f : 39.f;
+                float row = recipe->requirements.size() > 1 ? 52.f : 42.f;
                 for (const auto& entry : recipe->requirements) {
                     if (!requirements.empty()) requirements += "\n";
                     requirements += std::string(ingredientName(entry.kind)) + " · " + preparation(entry.state);
-                    food(card.ingredients, {21, row}, entry, 0.8f);
+                    art::ingredient(card.details, {24, row}, entry, .72f);
                     row -= 20;
                 }
             }
@@ -423,66 +495,56 @@ private:
         }
 
         board_->clear();
-        for (std::size_t y = 0; y < state_.grid.size(); ++y) {
-            for (std::size_t x = 0; x < state_.grid[y].size(); ++x) {
-                const auto at = point({static_cast<int>(x), static_cast<int>(y)});
-                const bool wall = state_.grid[y][x] == '#';
-                const Color4F floor = (x + y) % 2 ? Color4F(0.34f, 0.26f, 0.28f, 1) :
-                                                  Color4F(0.39f, 0.30f, 0.30f, 1);
-                box(board_, at.x - tile_ / 2, at.y - tile_ / 2, tile_ - 1, tile_ - 1,
-                    wall ? Color4F(0.26f, 0.20f, 0.27f, 1) : floor);
-                if (wall) box(board_, at.x - tile_ / 2, at.y + 15, tile_ - 1, 7, panel);
-            }
-        }
         if (blockedSeconds_ > 0) {
-            const auto impact = point(state_.player.pos) + facingVector(state_.player.facing) * (tile_ / 2);
-            dot(board_, impact, 5, coral);
+            const auto impact = point(state_.player.pos) + art::facingVector(state_.player.facing) * (tile_ / 2);
+            art::rule(board_, impact + Vec2(-4, -4), impact + Vec2(4, 4), 2, coral);
+            art::rule(board_, impact + Vec2(-4, 4), impact + Vec2(4, -4), 2, coral);
         }
         const char* selected = "没有相邻工位";
+        const char* selectedState = "走到工位前并转向";
         for (std::size_t i = 0; i < state_.stations.size(); ++i) {
             const auto& station = state_.stations[i];
             const auto at = point(station.pos);
             const bool focused = state_.player.facingStationId == station.id;
-            if (focused) selected = stationName(station.kind);
-            if (focused) box(board_, at.x - 29, at.y - 29, 58, 58, gold);
-            box(board_, at.x - 27, at.y - 27, 54, 54, ink);
+            const bool burnt = station.process == ProcessState::Burnt;
+            const bool occupied = station.item.kind != ItemKind::None;
+            if (focused) {
+                selected = stationName(station.kind);
+                selectedState = processText(station);
+                art::target(board_, at, tile_);
+            }
             if (station.item.kind == ItemKind::None) {
+                const auto icon = at + Vec2(0, 4);
                 switch (station.kind) {
-                case StationKind::LettuceSupply: food(board_, at + Vec2(0, 2), {IngredientKind::Lettuce, IngredientState::Raw}); break;
-                case StationKind::TomatoSupply: food(board_, at + Vec2(0, 2), {IngredientKind::Tomato, IngredientState::Raw}); break;
-                case StationKind::ChickenSupply: food(board_, at + Vec2(0, 2), {IngredientKind::Chicken, IngredientState::Raw}); break;
-                default: box(board_, at.x - 9, at.y - 2, 18, 8, muted); break;
+                case StationKind::LettuceSupply: art::ingredient(board_, icon, {IngredientKind::Lettuce, IngredientState::Raw}); break;
+                case StationKind::TomatoSupply: art::ingredient(board_, icon, {IngredientKind::Tomato, IngredientState::Raw}); break;
+                case StationKind::ChickenSupply: art::ingredient(board_, icon, {IngredientKind::Chicken, IngredientState::Raw}); break;
+                default: break;
                 }
             } else {
-                item(board_, at + Vec2(0, 3), station.item);
+                art::object(board_, at + Vec2(0, 4), station.item, .92f);
             }
             change(stationLabels_[i], station.burnRemainingMs > 0 ?
-                   "趁热 " + clockText(station.burnRemainingMs) : processText(station));
-            stationLabels_[i]->setTextColor(Color4B(station.process == ProcessState::Burnt ? coral : muted));
+                   "趁热 " + clockText(station.burnRemainingMs) : (occupied || focused ? processText(station) : ""));
+            const auto stateColor = burnt ? coral : (station.burnRemainingMs > 0 ? gold : muted);
+            stationLabels_[i]->setTextColor(Color4B(stateColor));
             if (station.processTotalMs > 0) {
                 const float fraction = station.burnRemainingMs > 0 ?
                     static_cast<float>(station.burnRemainingMs) / static_cast<float>(kBurnAfterCookMs) :
                     static_cast<float>(station.processElapsedMs) / static_cast<float>(station.processTotalMs);
-                box(board_, at.x - 19, at.y - 11, 38, 3, panel);
+                art::rectangle(board_, {at.x - 22, at.y - 12, 44, 3}, rgb(0x1b2822));
                 if (fraction > 0) {
-                    box(board_, at.x - 19, at.y - 11, 38 * std::min(1.f, fraction), 3,
-                        station.process == ProcessState::Burnt ? coral : (station.burnRemainingMs > 0 ? gold : mint));
+                    art::rectangle(board_, {at.x - 22, at.y - 12, 44 * std::min(1.f, fraction), 3},
+                                   burnt ? coral : (station.burnRemainingMs > 0 ? gold : mint));
                 }
             }
         }
         change(facing_, selected);
+        change(stationState_, selectedState);
+        actionKey_->setVisible(state_.player.facingStationId != kNoStation);
         const auto target = point(state_.player.pos);
-        playerAt_ += (target - playerAt_) * std::min(1.f, dt * 18.f);
-        dot(board_, playerAt_ + Vec2(0, -7), 20, ink);
-        dot(board_, playerAt_, 17, mint);
-        box(board_, playerAt_.x - 12, playerAt_.y - 1, 24, 7, text);
-        dot(board_, playerAt_ + Vec2(-7, 6), 6, text);
-        dot(board_, playerAt_ + Vec2(7, 6), 6, text);
-        const Vec2 front = facingVector(state_.player.facing);
-        const Vec2 side(-front.y, front.x);
-        board_->drawTriangle(playerAt_ + front * 28, playerAt_ + front * 20 + side * 5,
-                             playerAt_ + front * 20 - side * 5, gold);
-        item(board_, playerAt_ + Vec2(19, -14), state_.player.held);
+        playerAt_ += (target - playerAt_) * (dt > 0 ? std::min(1.f, dt * 18.f) : 1.f);
+        art::chef(board_, playerAt_, state_.player.facing, state_.player.held);
     }
 
     void consume(const CommandResult& result) {
@@ -494,18 +556,20 @@ private:
                    event.type == EventType::FoodBurnt || event.type == EventType::ItemDiscarded;
         });
         if (failed || urgent) feedback_.clear();
-        if (failed) notify(resultText(result.code));
+        if (failed) notify(resultText(result.code), coral);
         for (const auto& event : result.events) {
             if (event.type == EventType::LevelStarted || event.type == EventType::LevelRestarted) feedback_.clear();
-            notify(eventText(event, state_));
+            const bool warning = event.type == EventType::FoodBurnt || event.type == EventType::OrderExpired;
+            const auto tone = warning ? coral : (event.type == EventType::OrderServed ? mint : text);
+            notify(eventText(event, state_), tone);
         }
     }
 
-    void notify(const std::string& message) {
-        if (message.empty() || (!feedback_.empty() && feedback_.back() == message)) return;
+    void notify(const std::string& message, const Color4F& tone) {
+        if (message.empty() || (!feedback_.empty() && feedback_.back().message == message)) return;
         if (feedback_.size() == 3) feedback_.pop_front();
         if (feedback_.empty()) messageSeconds_ = 2.1f;
-        feedback_.push_back(message);
+        feedback_.push_back({message, tone});
     }
 
     void togglePause() {
@@ -533,29 +597,38 @@ private:
     void showOverlay() {
         const bool finished = state_.phase == GamePhase::Finished;
         overlay_ = DrawNode::create();
-        box(overlay_, 0, 0, 1280, 720, Color4F(0.08f, 0.07f, 0.10f, 0.80f));
-        box(overlay_, 343, 157, 594, 406, panel);
-        box(overlay_, 343, 556, 594, 7, finished && !state_.stats.targetReached ? coral : gold);
+        art::rectangle(overlay_, {0, 0, 1280, 720}, rgb(0x101915, .76f));
+        art::receipt(overlay_, {381, 132, 518, 456}, false);
+        const auto accent = finished && !state_.stats.targetReached ? paperRed : rgb(0x41634e);
+        art::rectangle(overlay_, {381, 583, 518, 5}, accent);
+        art::rule(overlay_, {414, 460}, {866, 460}, 1, rgb(0xc7b692));
         screen_->addChild(overlay_, 5);
         // Block the underlying pause button while the overlay is visible.
         auto* barrier = EventListenerTouchOneByOne::create();
         barrier->setSwallowTouches(true);
         barrier->onTouchBegan = [](Touch*, Event*) { return true; };
         _eventDispatcher->addEventListenerWithSceneGraphPriority(barrier, overlay_);
+        label(overlay_, state_.levelName, 18, {640, 550}, paperMuted, .5f);
         label(overlay_, finished ? (state_.stats.targetReached ? "营业达标" : "营业未达标") : "营业已暂停",
-              44, {640, 499}, gold, 0.5f);
+              44, {640, 501}, accent, .5f);
         if (finished) {
             label(overlay_, "得分 " + std::to_string(state_.stats.score) + "  /  目标 " +
-                  std::to_string(state_.stats.targetScore), 29, {640, 420}, text, 0.5f);
+                  std::to_string(state_.stats.targetScore), 32, {640, 413}, paperInk, .5f);
             label(overlay_, "已出餐 " + std::to_string(state_.stats.servedCount) + "　　超时 " +
-                  std::to_string(state_.stats.expiredCount), 22, {640, 365}, muted, 0.5f);
-            button(overlay_, "重新开始", {640, 299}, 236, [this] { navigate([this] { restart(); }); }, true);
-            button(overlay_, "选择关卡", {640, 246}, 236, [this] { navigate([this] { showLevels(); }); });
+                  std::to_string(state_.stats.expiredCount), 20, {640, 364}, paperMuted, .5f);
+            button(overlay_, "重新开始", {640, 282}, 322, [this] { navigate([this] { restart(); }); },
+                   ButtonStyle::Accent);
+            button(overlay_, "选择关卡", {555, 216}, 152, [this] { navigate([this] { showLevels(); }); },
+                   ButtonStyle::Paper);
         } else {
-            button(overlay_, "继续营业", {640, 390}, 236, [this] { navigate([this] { togglePause(); }); }, true);
-            button(overlay_, "重新开始", {640, 320}, 236, [this] { navigate([this] { restart(); }); });
+            label(overlay_, "关卡、订单与加工时间已停止", 19, {640, 404}, paperMuted, .5f);
+            button(overlay_, "继续营业", {640, 335}, 322, [this] { navigate([this] { togglePause(); }); },
+                   ButtonStyle::Accent);
+            button(overlay_, "重新开始", {555, 269}, 152, [this] { navigate([this] { restart(); }); },
+                   ButtonStyle::Paper);
         }
-        button(overlay_, "返回主菜单", {640, 195}, 236, [this] { navigate([this] { showMenu(); }); });
+        button(overlay_, "返回主菜单", {725, finished ? 216.f : 269.f}, 152,
+               [this] { navigate([this] { showMenu(); }); }, ButtonStyle::Paper);
     }
 
     SessionFactory factory_;
@@ -569,17 +642,22 @@ private:
     float tile_ = 0;
     float messageSeconds_ = 0;
     float blockedSeconds_ = 0;
-    std::deque<std::string> feedback_;
+    std::deque<Feedback> feedback_;
     std::function<void()> navigation_;
     Vec2 playerAt_;
     Node* screen_ = nullptr;
     DrawNode* overlay_ = nullptr;
     DrawNode* board_ = nullptr;
+    DrawNode* heldIcon_ = nullptr;
+    DrawNode* metricBars_ = nullptr;
+    DrawNode* actionKey_ = nullptr;
     Label* selectionError_ = nullptr;
     Label* timer_ = nullptr;
     Label* score_ = nullptr;
+    Label* noOrders_ = nullptr;
     Label* held_ = nullptr;
     Label* facing_ = nullptr;
+    Label* stationState_ = nullptr;
     Label* feedbackLabel_ = nullptr;
     Label* combo_ = nullptr;
     std::array<OrderCard, kMaxActiveOrders> orders_;

@@ -1,7 +1,10 @@
-# Tongji-Programming-Paradigm-Final-2026
-同济大学2026程序设计范式期末项目-限时餐厅
+# 《今晚不打烊》 Kitchen Rush
 
-## 《今晚不打烊》（Kitchen Rush）
+同济大学 2026 年《程序设计范式》期末项目。一款两关的单人限时餐厅游戏。
+
+![《今晚不打烊》主菜单](Docs/screenshots/kitchen-rush-menu.png)
+
+[查看实际厨房画面](Docs/screenshots/kitchen-rush-service.png)
 
 ## 开始游戏
 
@@ -19,24 +22,25 @@
 
 ## 从源码构建正式游戏
 
-使用 Cocos2d-x 3.17.2、C++17、Visual Studio 2026 MSVC v145、Windows SDK 10.0.26100.0 与 CMake 4.2，目标 Win32。引擎安装在与仓库同级的 `Engines\cocos2d-x-3.17.2`，也可传入 `-EngineRoot`。详见 [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md)。
+使用 Cocos2d-x 3.17.2、C++17、Visual Studio 2026 MSVC v145、Windows SDK 10.0.26100.0 与 CMake 4.2 或更新版本，目标 Win32。引擎安装在与仓库同级的 `Engines\cocos2d-x-3.17.2`，也可传入 `-EngineRoot`。CMake 更新后用 `-BuildRoot .\build\fresh` 新建构建目录。详见 [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md)。
 
 ```powershell
-.\build.ps1 -Target KitchenRush -Configuration Release
-.\run.ps1 -Target KitchenRush -Configuration Release
-.\package-release.ps1
+$buildRoot = '.\build\playtest'
+.\build.ps1 -Target KitchenRush -Configuration Release -BuildRoot $buildRoot
+.\run.ps1 -Target KitchenRush -Configuration Release -BuildRoot $buildRoot
+.\package-release.ps1 -BuildRoot $buildRoot
 ```
 
-正式运行目录为 `build\msvc\Environment\game\Release`。包脚本将程序、DLL、字体和许可写到 `dist`，目录与 ZIP 以当前源码提交命名。Debug 调试时将 `-Configuration` 改为 `Debug`。
+上例的运行目录为 `build\playtest\Environment\game\Release`。包脚本将程序、DLL、字体和许可写到 `dist`，目录与 ZIP 以当前源码提交命名。Debug 调试时将 `-Configuration` 改为 `Debug`。
 
 ## 运行验证
 
 纯 C++ 检查可按文末命令独立运行。在能打开 OpenGL 窗口的 Windows 上，还可用 Visual Studio 自带的 CMake、CTest 对已经配置过的根工程执行窗口集成测试。
 
 ```powershell
-cmake -S . -B build/msvc/Environment -DKITCHEN_ENABLE_GUI_TESTS=ON
-cmake --build build/msvc/Environment --config Release --target KitchenRushGuiAcceptance kitchen_contract_test kitchen_core_tests --parallel 1 -- /nr:false
-ctest --test-dir build/msvc/Environment -C Release --output-on-failure
+cmake -S . -B build/playtest/Environment -DKITCHEN_ENABLE_GUI_TESTS=ON
+cmake --build build/playtest/Environment --config Release --target KitchenRushGuiAcceptance kitchen_contract_test kitchen_core_tests --parallel 1 -- /nr:false
+ctest --test-dir build/playtest/Environment -C Release --output-on-failure
 ```
 
 图形验收运行与正式版共享的场景和真实会话，向 Cocos 事件分发器送入键盘事件，检查实际节点与快照，并保存渲染帧。成员 B 的独立预览检查命令见 [UI_DESIGN.md](Docs/UI_DESIGN.md)。验收范围、课程要求与人工复核见 [ACCEPTANCE_REPORT.md](Docs/ACCEPTANCE_REPORT.md)。

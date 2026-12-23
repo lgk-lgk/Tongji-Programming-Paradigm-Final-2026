@@ -26,7 +26,7 @@ include(CocosBuildSet)
 add_subdirectory("${COCOS2DX_ROOT_PATH}/cocos" "${ENGINE_BINARY_PATH}/cocos/core")
 
 set(preview_sources ../../Levels/LevelCatalog.cpp ../InputController.cpp ../KitchenText.cpp MockGameSession.cpp)
-add_executable(KitchenRushPreview WIN32 ${preview_sources} ../KitchenScene.cpp PreviewMain.cpp)
+add_executable(KitchenRushPreview WIN32 ${preview_sources} ../KitchenArt.cpp ../KitchenScene.cpp PreviewMain.cpp)
 target_include_directories(KitchenRushPreview PRIVATE "${KITCHEN_CONTRACT_DIR}")
 target_link_libraries(KitchenRushPreview PRIVATE cocos2d user32)
 target_compile_features(KitchenRushPreview PRIVATE cxx_std_17)

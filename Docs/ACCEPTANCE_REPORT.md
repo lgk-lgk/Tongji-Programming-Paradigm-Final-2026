@@ -1,6 +1,17 @@
 # 《今晚不打烊》验收记录
 
-本记录对应成员 A 的核心、成员 B 的正式界面与本次集成。平台为 Windows Win32，Cocos2d-x 3.17.2，C++17，Visual Studio 2026 v145，MSVC 19.50.35729，Windows SDK 10.0.26100.0，CMake 4.2.3-msvc3。
+本记录覆盖成员 A 的核心、成员 B 的正式界面与两次验收。12 月 16 日交付版使用 Windows Win32、Cocos2d-x 3.17.2、C++17、MSVC v145 19.50.35729、Windows SDK 10.0.26100.0 和 CMake 4.2.3-msvc3。12 月 23 日视觉候选的复验见下节。
+
+## 12 月 23 日视觉候选
+
+| 检查 | 实测结果 |
+| --- | --- |
+| 新目录构建 | VS 2026 18.13、MSVC v145 19.52.37032、CMake 4.3.1-msvc1。SDK 10.0.26100.0，Win32 Debug 和 Release 均完成编译 |
+| 根工程 CTest | Debug 20/20、Release 20/20。各含 19 项纯逻辑与合同检查和 1 项同场景真实窗口检查 |
+| B 的独立检查 | `KitchenRushPreviewChecks` Debug、Release 各 1/1 |
+| 真实窗口 | 两关自动路线分别结算 240 分与 420 分，连击路线结算 260 分。回归覆盖营业、错误出餐、焦化、超时、暂停及重开 |
+| 视觉检查 | 实机截图核对了夜景店面、带起点的选关图、工位、订单票据、计时与得分条、告警和结算页。 [主菜单](screenshots/kitchen-rush-menu.png) · [深夜食堂](screenshots/kitchen-rush-service.png) |
+| 待人工验证 | 两位成员的实际试玩、第二台电脑复建与运行、课程正式提交 |
 
 ## 分工与 Git 证据
 

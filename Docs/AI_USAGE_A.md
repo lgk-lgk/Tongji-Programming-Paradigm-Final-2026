@@ -39,3 +39,12 @@ Windows Win32 Debug 独立测试构建通过，CTest 5/5。M1 测试通过公开
 | 汇总交付与答辩 | `package-release.ps1`、`README.md`、`Docs/FINAL_ARCHITECTURE.md`、`Docs/ACCEPTANCE_REPORT.md`、`Docs/DEFENSE_GUIDE.md` 与素材许可记录 |
 
 正式版的纯逻辑、图形回归及人工复核范围记录在验收报告。课程总包 `AI-Records/A/A-Development-Dialogue.md` 附成员 A 的开发指令与 AI 回复原文，并保留早期阶段文件。`AI-Records/B/` 附甘翔随交付包提供的对话正文。原始 A 会话保留在项目对话中。
+
+## 2026-12-23 界面改版
+
+| 对话输入 | AI 辅助文件与内容 |
+| --- | --- |
+| 李光楷指出初版画面粗糙，要求提升视觉质量并准备 GitHub 交付 | Codex 协助设计夜间小馆的视觉方向，编写 `Classes/UI/KitchenArt.cpp` 的 DrawNode 插画、工位、角色和食材图形 |
+| 实际测试改版后界面 | Codex 修改 `Classes/UI/KitchenScene.cpp` 的菜单、地图预览、订单、计分、提示和结果界面，通过 Cocos 窗口回归检查交互和状态 |
+
+本轮相关对话原文保存在 `logs/AI_DIALOGUE_VISUAL_2026-12-23.md`，与前序记录一并留作课程披露。试玩和答辩由项目成员完成。

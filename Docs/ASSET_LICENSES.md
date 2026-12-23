@@ -3,7 +3,7 @@
 | 内容 | 来源和使用方式 |
 | --- | --- |
 | 两关地图 | 团队启动包中已确认的原创地图和订单配置 |
-| 厨房、店面、角色及道具图形 | 成员 B 使用 Cocos2d-x DrawNode 绘制的原创形状，随界面源码维护 |
+| 厨房、店面、角色及道具图形 | 初版由甘翔用 Cocos2d-x DrawNode 绘制。视觉改版由李光楷提出需求，Codex 协助编写 `Classes/UI/KitchenArt.cpp` 的程序化图形。图形随源码维护，无外部美术素材文件 |
 | 中文字体 | 正式版分发未修改的 Noto Sans CJK SC Regular 2.004，SIL Open Font License 1.1。字体与许可位于 `Resources/Fonts/`。独立预览保留系统字体回退 |
 | Cocos2d-x 3.17.2 | 官方完整发行包，Cocos2d-x 采用 MIT 许可。运行包附发行包原始 `licenses/` 文本 |
 | GLEW 与 zlib | `glew32.dll`、`zlib1.dll` 取自同一 Cocos2d-x 发行包。分别附 GLEW 和 zlib 许可 |
